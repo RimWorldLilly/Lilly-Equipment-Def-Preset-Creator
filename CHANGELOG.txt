@@ -1,3 +1,6 @@
+v1.0.4
+- [UI] 모드 옵션 목록에서 공식 Lilly 아이콘이 이름 왼쪽에 표시되도록 적용
+
 v1.0.3
 - [수정] RimWorld 1.7 ThingDef.Verbs API에 맞게 무기 Verb 복제 및 오버라이드 경로 수정
 

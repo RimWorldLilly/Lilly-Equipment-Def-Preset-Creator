@@ -2,6 +2,7 @@
 <ModMetaData>
   <name>Lilly Equipment Def Preset Creator</name>
   <packageId>Lilly.EquipmentDefPresetCreator</packageId>
+  <modIconPath>Lilly_64</modIconPath>
   <author>Lilly</author>
   <url>https://github.com/RimWorldLilly/Lilly-Equipment-Def-Preset-Creator</url>
   <supportedVersions>
@@ -26,5 +27,5 @@ A RimWorld 1.7 equipment Def preset creator. Manage reusable apparel and weapon 
 한국어 설명서: https://github.com/RimWorldLilly/Lilly-Equipment-Def-Preset-Creator/blob/main/README.ko.md
 English guide: https://github.com/RimWorldLilly/Lilly-Equipment-Def-Preset-Creator/blob/main/README.en.md
 ]]></description>
-  <modVersion IgnoreIfNoMatchingField="True">1.0.3</modVersion>
+  <modVersion IgnoreIfNoMatchingField="True">1.0.4</modVersion>
 </ModMetaData>

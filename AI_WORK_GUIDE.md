@@ -59,6 +59,7 @@
 - 충돌하는 DefName은 덮어쓰거나 숫자를 붙이지 않는다. 로그 후 건너뛴다.
 - 원본 ThingDef, ApparelProperties, Tool, VerbProperties, recipeMaker 및 변경할 수 있는 목록을 독립 복사한다.
 - RimWorld 1.7의 ThingDef 무기 Verb 목록은 공개 읽기 전용 `Verbs` getter와 private `verbs` backing field로 구성된다. C# 코드에서 `.verbs`를 직접 참조하지 않는다. 복제 시 backing field를 리플렉션으로 분리하고, Verb 설정 적용 시에는 `ThingDef.Verbs`로 순회한다.
+- Options > Mod Settings의 모드 항목은 `About/About.xml`의 `<modIconPath>Lilly_64</modIconPath>`를 사용한다. 원본 아이콘 파일은 `Textures/Lilly_64.png`이며 RimWorld 1.7에서 이 아이콘이 모드 이름 왼쪽에 표시된다.
 - 고유 shortHash를 지정하고 `DefDatabase<ThingDef>.InitializeShortHashDictionary()`를 갱신한다.
 - 생성된 장비의 implied recipe는 `RecipeDefGenerator.ImpliedRecipeDefs()`와 `DefGenerator.AddImpliedDef<RecipeDef>`를 사용한다.
 
