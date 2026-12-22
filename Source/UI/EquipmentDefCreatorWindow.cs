@@ -321,28 +321,62 @@ namespace Lilly.EquipmentDefPresetCreator.UI
             if (!availableTabs.Contains(selectedEditorTab))
                 selectedEditorTab = PresetEditorTab.General;
 
-            Rect tabBar = new Rect(inner.x, inner.y + 29f, inner.width, 27f);
-            const float tabGap = 3f;
-            float tabWidth = (tabBar.width - tabGap * (availableTabs.Count - 1)) / availableTabs.Count;
+            Rect tabBar = new Rect(inner.x, inner.y + 29f, inner.width, 34f);
+            Widgets.DrawBoxSolidWithOutline(tabBar,
+                new Color(0.075f, 0.085f, 0.10f, 1f),
+                new Color(0.36f, 0.40f, 0.45f, 1f));
+            const float tabGap = 4f;
+            float tabWidth = (tabBar.width - 10f - tabGap * (availableTabs.Count - 1)) / availableTabs.Count;
             for (int i = 0; i < availableTabs.Count; i++)
             {
                 PresetEditorTab tab = availableTabs[i];
-                Rect tabRect = new Rect(tabBar.x + i * (tabWidth + tabGap),
-                    tabBar.y, tabWidth, tabBar.height);
-                if (selectedEditorTab == tab)
-                    Widgets.DrawHighlightSelected(tabRect);
-                else if (Mouse.IsOver(tabRect))
-                    Widgets.DrawHighlight(tabRect);
+                Rect tabRect = new Rect(tabBar.x + 5f + i * (tabWidth + tabGap),
+                    tabBar.y + 3f, tabWidth, tabBar.height - 6f);
+                bool isSelected = selectedEditorTab == tab;
+                bool isHovered = Mouse.IsOver(tabRect);
+
+                if (isSelected)
+                {
+                    Widgets.DrawBoxSolidWithOutline(tabRect,
+                        new Color(0.19f, 0.34f, 0.49f, 1f),
+                        new Color(0.72f, 0.84f, 0.96f, 1f), 2);
+                    Widgets.DrawBoxSolid(
+                        new Rect(tabRect.x + 3f, tabRect.y + 2f, tabRect.width - 6f, 3f),
+                        new Color(0.78f, 0.90f, 1f, 1f));
+                }
+                else if (isHovered)
+                {
+                    Widgets.DrawBoxSolidWithOutline(tabRect,
+                        new Color(0.24f, 0.29f, 0.35f, 1f),
+                        new Color(0.62f, 0.69f, 0.77f, 1f));
+                }
+                else
+                {
+                    Widgets.DrawBoxSolidWithOutline(tabRect,
+                        new Color(0.13f, 0.15f, 0.18f, 1f),
+                        new Color(0.34f, 0.38f, 0.43f, 1f));
+                }
 
                 if (Widgets.ButtonInvisible(tabRect))
                     selectedEditorTab = tab;
+
                 TextAnchor previousAnchor = Text.Anchor;
+                GameFont previousFont = Text.Font;
+                Color previousColor = GUI.color;
                 Text.Anchor = TextAnchor.MiddleCenter;
-                Widgets.Label(tabRect, PresetEditorTabLabel(tab));
+                Text.Font = isSelected ? GameFont.Medium : GameFont.Small;
+                GUI.color = isSelected
+                    ? Color.white
+                    : (isHovered
+                        ? new Color(0.94f, 0.96f, 0.99f, 1f)
+                        : new Color(0.78f, 0.81f, 0.85f, 1f));
+                Widgets.Label(tabRect.ContractedBy(2f), PresetEditorTabLabel(tab));
+                GUI.color = previousColor;
+                Text.Font = previousFont;
                 Text.Anchor = previousAnchor;
             }
 
-            float scrollY = tabBar.yMax + 5f;
+            float scrollY = tabBar.yMax + 6f;
             Rect scroll = new Rect(inner.x, scrollY, inner.width, inner.yMax - scrollY);
             float storedContentHeight = editorContentHeightByTab.TryGetValue(selectedEditorTab, out float knownHeight)
                 ? knownHeight

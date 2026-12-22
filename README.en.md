@@ -33,7 +33,7 @@ One source equipment Def can be linked to multiple presets. Use different DefNam
 - The target-type radio buttons appear before the preset name field.
 - The preset editor places 'Delete Preset' in the upper-right header, immediately to the left of 'Save'. The delete button is not duplicated at the bottom of the editor.
 - Type-specific settings apply only to compatible source Defs.
-- The preset editor is split into top tabs: `General / Stats / Common / Crafting / Apparel / Weapon`. The Weapon tab is hidden for Apparel-only presets, and the Apparel tab is hidden for Weapon-only presets. Each tab keeps its own scroll position.
+- The preset editor is split into top tabs: `General / Stats / Common / Crafting / Apparel / Weapon`. The selected tab uses a brighter blue background, a stronger outline, and larger text; inactive tabs have separate dark button surfaces, while hover has its own highlight. The Weapon tab is hidden for Apparel-only presets, and the Apparel tab is hidden for Weapon-only presets. Each tab keeps its own scroll position.
 - The left `Categories` and `Preset List` panels have equal widths, while their combined width remains unchanged.
 
 ## Common settings
