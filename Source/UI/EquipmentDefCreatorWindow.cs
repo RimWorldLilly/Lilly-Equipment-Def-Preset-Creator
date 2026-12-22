@@ -336,14 +336,11 @@ namespace Lilly.EquipmentDefPresetCreator.UI
                     Widgets.DrawBoxSolidWithOutline(tabRect, new Color(0.13f, 0.15f, 0.18f, 1f), new Color(0.34f, 0.38f, 0.43f, 1f));
                 if (Widgets.ButtonInvisible(tabRect)) selectedEditorTab = tabItem;
                 TextAnchor oldAnchor = Text.Anchor;
-                GameFont oldFont = Text.Font;
                 Color oldColor = GUI.color;
                 Text.Anchor = TextAnchor.MiddleCenter;
-                Text.Font = selected ? GameFont.Medium : GameFont.Small;
                 GUI.color = selected ? Color.white : (hovered ? new Color(0.94f, 0.96f, 0.99f, 1f) : new Color(0.78f, 0.81f, 0.85f, 1f));
                 Widgets.Label(tabRect.ContractedBy(2f), PresetEditorTabLabel(tabItem));
                 GUI.color = oldColor;
-                Text.Font = oldFont;
                 Text.Anchor = oldAnchor;
             }
 
