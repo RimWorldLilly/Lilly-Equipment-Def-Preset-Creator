@@ -1,0 +1,476 @@
+using System;
+using System.Collections.Generic;
+using System.Linq;
+using System.Reflection;
+using Lilly.EquipmentDefPresetCreator.Defs;
+using Lilly.EquipmentDefPresetCreator.Settings;
+using RimWorld;
+using Verse;
+
+namespace Lilly.EquipmentDefPresetCreator.Generation
+{
+    public static class EquipmentDefGenerator
+    {
+        private static readonly MethodInfo MemberwiseCloneMethod =
+            typeof(object).GetMethod("MemberwiseClone", BindingFlags.Instance | BindingFlags.NonPublic);
+
+        private static readonly FieldInfo ApparelInterferenceCache =
+            typeof(ApparelProperties).GetField("interferingBodyPartGroups",
+                BindingFlags.Instance | BindingFlags.NonPublic);
+
+        private static readonly FieldInfo ThingDefAllRecipesCache =
+            typeof(ThingDef).GetField("allRecipesCached",
+                BindingFlags.Instance | BindingFlags.NonPublic);
+
+        public static void Generate(EquipmentDefPresetSettings settings, ModContentPack content)
+        {
+            if (settings == null || content == null)
+                return;
+
+            settings.EnsureDefaults();
+            var usedHashes = new HashSet<ushort>(
+                DefDatabase<ThingDef>.AllDefsListForReading.Select(x => x.shortHash));
+            var generatedDefs = new List<ThingDef>();
+
+            foreach (EquipmentCloneBinding binding in settings.CloneBindings.Where(x => x.Enabled))
+            {
+                EquipmentDefPreset preset = settings.GetPreset(binding.PresetId);
+                ThingDef source = DefDatabase<ThingDef>.GetNamedSilentFail(binding.SourceDefName);
+
+                if (preset == null || source == null || !IsSupportedEquipment(source, preset.Target))
+                {
+                    Log.Warning("[Lilly Equipment Def Preset Creator] 프리셋 또는 원본 장비가 없거나 유형이 맞지 않습니다: "
+                        + binding.SourceDefName);
+                    continue;
+                }
+
+                string cloneName = BuildDefName(preset, source);
+                if (DefDatabase<ThingDef>.GetNamedSilentFail(cloneName) != null)
+                {
+                    Log.Warning("[Lilly Equipment Def Preset Creator] DefName 충돌로 건너뜁니다: " + cloneName);
+                    continue;
+                }
+
+                try
+                {
+                    ThingDef clone = CloneThingDef(source);
+                    clone.defName = cloneName;
+                    clone.label = (source.label.NullOrEmpty() ? source.defName : source.label)
+                        + (preset.LabelSuffix ?? "");
+                    clone.description = preset.OverrideDescription
+                        ? (preset.CustomDescription ?? "")
+                        : source.description;
+                    clone.modContentPack = content;
+                    clone.generated = true;
+                    clone.shortHash = 0;
+                    clone.index = ushort.MaxValue;
+                    clone.ClearCachedData();
+                    clone.ResolveDefNameHash();
+
+                    ApplyCommonSettings(clone, preset);
+                    if (clone.IsApparel)
+                        ApplyApparelSettings(clone, preset);
+                    if (clone.IsWeapon)
+                        ApplyWeaponSettings(clone, preset);
+
+                    clone.shortHash = CreateUniqueShortHash(clone.defName, usedHashes);
+                    DefDatabase<ThingDef>.Add(clone);
+                    clone.PostSetIndices();
+                    generatedDefs.Add(clone);
+
+                    Log.Message("[Lilly Equipment Def Preset Creator] 장비 Def 생성: "
+                        + source.defName + " -> " + clone.defName + " / " + preset.Name);
+                }
+                catch (Exception ex)
+                {
+                    Log.Error("[Lilly Equipment Def Preset Creator] 장비 Def 복제 실패: "
+                        + source.defName + " / " + preset.Name + "\n" + ex);
+                }
+            }
+
+            if (generatedDefs.Count == 0)
+                return;
+
+            RefreshThingCategoryCaches(generatedDefs);
+            GenerateRecipeDefs(generatedDefs);
+            DefDatabase<ThingDef>.InitializeShortHashDictionary();
+            ApparelProperties.ResetStaticData();
+            PawnApparelGenerator.Reset();
+        }
+
+        public static bool IsSupportedEquipment(ThingDef def, EquipmentPresetTarget target)
+        {
+            if (def == null || def.modContentPack == EquipmentDefPresetCreatorMod.Instance?.Content)
+                return false;
+
+            bool apparel = def.IsApparel;
+            bool weapon = def.IsWeapon;
+
+            switch (target)
+            {
+                case EquipmentPresetTarget.Apparel:
+                    return apparel;
+                case EquipmentPresetTarget.Weapon:
+                    return weapon;
+                default:
+                    return apparel || weapon;
+            }
+        }
+
+        public static string BuildDefName(EquipmentDefPreset preset, ThingDef source)
+        {
+            if (preset == null || source == null)
+                return "";
+            return SanitizeDefName(preset.DefNamePrefix) + source.defName;
+        }
+
+        private static string SanitizeDefName(string value)
+        {
+            string source = value ?? "LillyEquipment_";
+            string normalized = new string(source.Where(c =>
+                (c >= 'a' && c <= 'z') || (c >= 'A' && c <= 'Z')
+                || (c >= '0' && c <= '9') || c == '_').ToArray());
+            return string.IsNullOrEmpty(normalized) ? "LillyEquipment_" : normalized;
+        }
+
+        private static ThingDef CloneThingDef(ThingDef source)
+        {
+            var clone = (ThingDef)MemberwiseCloneMethod.Invoke(source, null);
+
+            clone.statBases = CloneStatModifiers(source.statBases);
+            clone.equippedStatOffsets = CloneStatModifiers(source.equippedStatOffsets);
+            clone.tradeTags = source.tradeTags == null
+                ? new List<string>() : new List<string>(source.tradeTags);
+            clone.thingCategories = source.thingCategories == null
+                ? new List<ThingCategoryDef>() : new List<ThingCategoryDef>(source.thingCategories);
+            clone.costList = CloneCostList(source.costList);
+            clone.costListForDifficulty = CloneCostListForDifficulty(source.costListForDifficulty);
+            clone.stuffCategories = source.stuffCategories == null
+                ? new List<StuffCategoryDef>() : new List<StuffCategoryDef>(source.stuffCategories);
+            clone.modExtensions = source.modExtensions == null
+                ? new List<DefModExtension>() : new List<DefModExtension>(source.modExtensions);
+            clone.recipeMaker = CloneRecipeMaker(source.recipeMaker);
+            clone.tools = CloneTools(source.tools);
+            clone.verbs = CloneVerbs(source.verbs);
+
+            if (source.apparel != null)
+            {
+                clone.apparel = (ApparelProperties)MemberwiseCloneMethod.Invoke(source.apparel, null);
+                clone.apparel.tags = CloneStrings(source.apparel.tags);
+                clone.apparel.bodyPartGroups = source.apparel.bodyPartGroups == null
+                    ? new List<BodyPartGroupDef>() : new List<BodyPartGroupDef>(source.apparel.bodyPartGroups);
+                clone.apparel.layers = source.apparel.layers == null
+                    ? new List<ApparelLayerDef>() : new List<ApparelLayerDef>(source.apparel.layers);
+                clone.apparel.forceEyesVisibleForRotations =
+                    source.apparel.forceEyesVisibleForRotations == null
+                        ? new List<int>() : new List<int>(source.apparel.forceEyesVisibleForRotations);
+            }
+
+            return clone;
+        }
+
+        private static RecipeMakerProperties CloneRecipeMaker(RecipeMakerProperties source)
+        {
+            if (source == null)
+                return null;
+
+            var clone = (RecipeMakerProperties)MemberwiseCloneMethod.Invoke(source, null);
+            clone.recipeUsers = source.recipeUsers == null
+                ? null : new List<ThingDef>(source.recipeUsers);
+
+            if (source.defaultIngredientFilter != null)
+            {
+                clone.defaultIngredientFilter = new ThingFilter();
+                clone.defaultIngredientFilter.CopyAllowancesFrom(source.defaultIngredientFilter);
+            }
+            return clone;
+        }
+
+        private static CostListForDifficulty CloneCostListForDifficulty(CostListForDifficulty source)
+        {
+            if (source == null)
+                return null;
+
+            var clone = (CostListForDifficulty)MemberwiseCloneMethod.Invoke(source, null);
+            clone.costList = CloneCostList(source.costList);
+            return clone;
+        }
+
+        private static List<Tool> CloneTools(List<Tool> source)
+        {
+            if (source == null)
+                return null;
+
+            var result = new List<Tool>();
+            foreach (Tool tool in source)
+            {
+                if (tool == null)
+                {
+                    result.Add(null);
+                    continue;
+                }
+
+                Tool copy = (Tool)MemberwiseCloneMethod.Invoke(tool, null);
+                copy.capacities = tool.capacities == null
+                    ? new List<ToolCapacityDef>() : new List<ToolCapacityDef>(tool.capacities);
+                copy.extraMeleeDamages = tool.extraMeleeDamages == null
+                    ? null : new List<ExtraDamage>(tool.extraMeleeDamages);
+                result.Add(copy);
+            }
+            return result;
+        }
+
+        private static List<VerbProperties> CloneVerbs(List<VerbProperties> source)
+        {
+            if (source == null)
+                return null;
+
+            var result = new List<VerbProperties>();
+            foreach (VerbProperties verb in source)
+            {
+                if (verb == null)
+                {
+                    result.Add(null);
+                    continue;
+                }
+
+                VerbProperties copy = (VerbProperties)MemberwiseCloneMethod.Invoke(verb, null);
+                copy.layerWhitelist = verb.layerWhitelist == null
+                    ? null : new List<PlanetLayerDef>(verb.layerWhitelist);
+                copy.layerBlacklist = verb.layerBlacklist == null
+                    ? null : new List<PlanetLayerDef>(verb.layerBlacklist);
+                result.Add(copy);
+            }
+            return result;
+        }
+
+        private static List<string> CloneStrings(List<string> source)
+        {
+            return source == null ? new List<string>() : new List<string>(source);
+        }
+
+        private static List<StatModifier> CloneStatModifiers(List<StatModifier> source)
+        {
+            if (source == null)
+                return new List<StatModifier>();
+
+            return source.Select(x => x == null ? null : new StatModifier
+            {
+                stat = x.stat,
+                value = x.value
+            }).ToList();
+        }
+
+        private static List<ThingDefCountClass> CloneCostList(List<ThingDefCountClass> source)
+        {
+            if (source == null)
+                return null;
+
+            return source.Select(x => x == null ? null
+                : new ThingDefCountClass(x.thingDef, x.count) { stuff = x.stuff }).ToList();
+        }
+
+        private static void ApplyCommonSettings(ThingDef clone, EquipmentDefPreset preset)
+        {
+            if (preset.OverrideStackLimit)
+                clone.stackLimit = Math.Max(1, preset.StackLimit);
+
+            ApplyStatOverrides(clone.statBases, preset.StatBases);
+            ApplyStatOverrides(clone.equippedStatOffsets, preset.StatOffsets);
+
+            if (clone.tradeTags == null)
+                clone.tradeTags = new List<string>();
+            if (preset.ReplaceTradeTags)
+                clone.tradeTags = CloneStrings(preset.TradeTags);
+            else
+                AddUnique(clone.tradeTags, preset.TradeTags);
+
+            var factors = new List<StatModifier>();
+            foreach (EquipmentStatOverride entry in preset.StatFactors.Where(x => x != null && x.Enabled))
+            {
+                StatDef stat = DefDatabase<StatDef>.GetNamedSilentFail(entry.StatDefName);
+                if (stat != null)
+                    factors.Add(new StatModifier { stat = stat, value = entry.Value });
+            }
+
+            clone.modExtensions.RemoveAll(x => x is EquipmentStatFactorsExtension);
+            if (factors.Count > 0)
+                clone.modExtensions.Add(new EquipmentStatFactorsExtension { statFactors = factors });
+        }
+
+        private static void ApplyStatOverrides(List<StatModifier> target, List<EquipmentStatOverride> entries)
+        {
+            if (target == null)
+                return;
+
+            foreach (EquipmentStatOverride entry in (entries ?? new List<EquipmentStatOverride>())
+                .Where(x => x != null && x.Enabled))
+            {
+                StatDef stat = DefDatabase<StatDef>.GetNamedSilentFail(entry.StatDefName);
+                if (stat == null)
+                {
+                    Log.Warning("[Lilly Equipment Def Preset Creator] StatDef를 찾을 수 없습니다: " + entry.StatDefName);
+                    continue;
+                }
+
+                StatModifier existing = target.FirstOrDefault(x => x != null && x.stat == stat);
+                if (existing != null)
+                    existing.value = entry.Value;
+                else
+                    target.Add(new StatModifier { stat = stat, value = entry.Value });
+            }
+        }
+
+        private static void ApplyApparelSettings(ThingDef clone, EquipmentDefPreset preset)
+        {
+            if (clone.apparel == null)
+                return;
+
+            if (preset.ReplaceApparelTags)
+                clone.apparel.tags = CloneStrings(preset.ApparelTags);
+
+            if (preset.ReplaceBodyPartGroups)
+            {
+                clone.apparel.bodyPartGroups = preset.BodyPartGroupDefNames
+                    .Select(x => DefDatabase<BodyPartGroupDef>.GetNamedSilentFail(x))
+                    .Where(x => x != null).Distinct().ToList();
+            }
+
+            if (preset.ReplaceApparelLayers)
+            {
+                clone.apparel.layers = preset.ApparelLayerDefNames
+                    .Select(x => DefDatabase<ApparelLayerDef>.GetNamedSilentFail(x))
+                    .Where(x => x != null).Distinct().ToList();
+            }
+
+            if (ApparelInterferenceCache != null)
+                ApparelInterferenceCache.SetValue(clone.apparel, null);
+            clone.apparel.PostLoadSpecial(clone);
+        }
+
+        private static void ApplyWeaponSettings(ThingDef clone, EquipmentDefPreset preset)
+        {
+            if (clone.tools != null)
+            {
+                foreach (Tool tool in clone.tools.Where(x => x != null))
+                {
+                    if (preset.OverrideMeleePower)
+                        tool.power = preset.MeleePower;
+                    if (preset.OverrideMeleeArmorPenetration)
+                        tool.armorPenetration = preset.MeleeArmorPenetration;
+                    if (preset.OverrideMeleeCooldown)
+                        tool.cooldownTime = preset.MeleeCooldown;
+                }
+            }
+
+            if (clone.verbs != null)
+            {
+                foreach (VerbProperties verb in clone.verbs.Where(x => x != null && !x.IsMeleeAttack))
+                {
+                    if (preset.OverrideRangedRange)
+                        verb.range = Math.Max(0f, preset.RangedRange);
+                    if (preset.OverrideBurstShotCount)
+                        verb.burstShotCount = Math.Max(1, preset.BurstShotCount);
+                    if (preset.OverrideRangedWarmup)
+                        verb.warmupTime = Math.Max(0f, preset.RangedWarmup);
+                    if (preset.OverrideRangedCooldown)
+                        verb.defaultCooldownTime = Math.Max(0f, preset.RangedCooldown);
+                }
+            }
+        }
+
+        private static void AddUnique(List<string> target, IEnumerable<string> values)
+        {
+            if (target == null || values == null)
+                return;
+
+            var seen = new HashSet<string>(
+                target.Where(x => !string.IsNullOrWhiteSpace(x)), StringComparer.Ordinal);
+            foreach (string value in values)
+            {
+                if (!string.IsNullOrWhiteSpace(value) && seen.Add(value.Trim()))
+                    target.Add(value.Trim());
+            }
+        }
+
+        private static void RefreshThingCategoryCaches(List<ThingDef> generatedDefs)
+        {
+            var affectedCategories = new HashSet<ThingCategoryDef>();
+            foreach (ThingDef generated in generatedDefs)
+            {
+                if (generated.thingCategories == null)
+                    continue;
+
+                foreach (ThingCategoryDef category in generated.thingCategories)
+                {
+                    if (category == null)
+                        continue;
+
+                    if (category.childThingDefs == null)
+                        category.childThingDefs = new List<ThingDef>();
+                    if (!category.childThingDefs.Contains(generated))
+                        category.childThingDefs.Add(generated);
+
+                    for (ThingCategoryDef current = category; current != null; current = current.parent)
+                        affectedCategories.Add(current);
+                }
+            }
+
+            foreach (ThingCategoryDef category in affectedCategories)
+                category.ResolveReferences();
+
+            StorageSettings.ResetStaticData();
+        }
+
+        private static void GenerateRecipeDefs(List<ThingDef> generatedDefs)
+        {
+            var generatedSet = new HashSet<ThingDef>(generatedDefs);
+            foreach (RecipeDef recipe in RecipeDefGenerator.ImpliedRecipeDefs())
+            {
+                if (recipe == null || recipe.products == null
+                    || !recipe.products.Any(product => product != null && generatedSet.Contains(product.thingDef)))
+                    continue;
+
+                if (DefDatabase<RecipeDef>.GetNamedSilentFail(recipe.defName) != null)
+                    continue;
+
+                try
+                {
+                    DefGenerator.AddImpliedDef<RecipeDef>(recipe);
+                    recipe.ResolveReferences();
+                }
+                catch (Exception ex)
+                {
+                    Log.Error("[Lilly Equipment Def Preset Creator] 레시피 생성 실패: "
+                        + recipe.defName + "\n" + ex);
+                }
+            }
+
+            if (ThingDefAllRecipesCache != null)
+            {
+                foreach (ThingDef def in DefDatabase<ThingDef>.AllDefsListForReading.Where(x => x != null && x.IsWorkTable))
+                    ThingDefAllRecipesCache.SetValue(def, null);
+            }
+        }
+
+        private static ushort CreateUniqueShortHash(string defName, HashSet<ushort> used)
+        {
+            int candidate = GenText.StableStringHash(defName) % 65535;
+            if (candidate < 0)
+                candidate = -candidate;
+
+            ushort hash = (ushort)candidate;
+            int attempts = 0;
+            while (hash == 0 || used.Contains(hash))
+            {
+                hash = (ushort)(hash + 1);
+                attempts++;
+                if (attempts > 65534)
+                    throw new InvalidOperationException("ThingDef shortHash 공간이 부족합니다.");
+            }
+
+            used.Add(hash);
+            return hash;
+        }
+    }
+}

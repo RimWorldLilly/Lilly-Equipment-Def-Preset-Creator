@@ -1,0 +1,75 @@
+# AI_WORK_GUIDE.md — Lilly Equipment Def Preset Creator
+
+> 작업 시작 전 [RimWorldModBase README.MD](https://github.com/RimWorldLilly/RimWorldModBase/blob/master/README.MD)를 먼저 읽는다. 공통 빌드·경로·버전·CHANGELOG 규칙은 베이스 README가 기준이다.
+
+## 프로젝트 개요
+
+- 모드: Lilly Equipment Def Preset Creator
+- 저장소 예정 이름: `Lilly-Equipment-Def-Preset-Creator`
+- PackageId: `Lilly.EquipmentDefPresetCreator`
+- Assembly: `Lilly.EquipmentDefPresetCreator.dll`
+- 게임: RimWorld 1.7
+- Harmony ID: `Lilly.EquipmentDefPresetCreator`
+- 최초 지원: 장비류만. `ThingDef.IsApparel` 및 `ThingDef.IsWeapon`으로 분류한다.
+- 제외: 소비품, 원자재, 건물, 가구, 식물, 동물, Pawn Def.
+- 기존 `RimWorldLilly/Lilly-Apparel-Stat-Cloner` 저장소는 수정하지 않는다.
+
+## 사용자 확정 설계
+
+- 여러 프리셋을 먼저 만든 다음, 복제 작업에서 프리셋을 선택하고 원본 장비를 선택한다.
+- 사용자 정의 분류 및 독립 프리셋을 지원한다.
+- 하나의 프리셋을 여러 원본 장비에 재사용한다.
+- 하나의 원본 장비에 서로 다른 프리셋을 적용할 수 있다.
+- 프리셋 관리와 복제 작업은 별도 탭이다.
+- 최초 개발 범위는 의류와 무기 등 장비류에 한정한다.
+- 복제 Def는 게임 로딩 완료 시점에 등록한다. UI에서 원본-프리셋 연결을 저장하면 다음 게임 시작 때 생성한다.
+
+## 주요 파일
+
+| 경로 | 역할 |
+|---|---|
+| `Source/Mod.cs` | ModSettings 진입점 및 Harmony 초기화 |
+| `Source/Initialization/EquipmentDefPresetBootstrap.cs` | 저장된 연결을 로딩 완료 후 Def 생성기로 전달 |
+| `Source/Settings/EquipmentDefPresetSettings.cs` | 분류, 프리셋, 원본-프리셋 연결 저장 |
+| `Source/Settings/EquipmentPresetModels.cs` | 프리셋·스탯 오버라이드·복제 연결 데이터 |
+| `Source/Generation/EquipmentDefGenerator.cs` | ThingDef 복사, 장비 유형별 오버라이드, shortHash 및 레시피 등록 |
+| `Source/Defs/EquipmentStatFactorsExtension.cs` | Stat Factor 저장 |
+| `Source/Patches/StatWorker_EquipmentFactorsPatch.cs` | 착용 의류와 주 무기의 Factor 적용 |
+| `Source/UI/EquipmentDefCreatorWindow.cs` | 프리셋 관리 및 복제 작업 전체 화면 |
+
+## 장비 판별 규칙
+
+- 의류: `ThingDef.IsApparel`
+- 무기: `ThingDef.IsWeapon`
+- 현재 모드에서 생성한 Def는 원본 검색에서 제외한다.
+- `AnyEquipment`는 의류와 무기를 모두 허용한다.
+- 방어구, 모자, 방패 벨트 등 ApparelProperties를 사용하는 장비는 의류 편집 경로를 사용한다.
+- Weapon 편집기는 Tool 및 비근접 VerbProperties 오버라이드를 적용한다.
+
+## 설정 적용 규칙
+
+- 비활성 오버라이드는 원본 값을 유지한다.
+- Stat Bases는 `ThingDef.statBases`, Stat Offsets는 `ThingDef.equippedStatOffsets`에 적용한다.
+- Stat Factors는 `EquipmentStatFactorsExtension`에 저장하고 Harmony postfix에서 착용 의류 및 주 무기에 적용한다.
+- Trade Tags는 추가 또는 전체 교체를 지원한다.
+- Apparel Tags, BodyPartGroups, Apparel Layers는 대응하는 Replace 옵션이 켜진 경우 목록 전체를 교체한다.
+- 무기 Tool 수치는 복사된 모든 Tool에 적용한다.
+- 원거리 Verb 수치는 `VerbProperties.IsMeleeAttack == false`인 복사본에 적용한다.
+- 생성 DefName은 프리셋 접두사 + 원본 defName이다. ASCII 영문자, 숫자, 밑줄 외 문자를 제거한다.
+- 충돌하는 DefName은 덮어쓰거나 숫자를 붙이지 않는다. 로그 후 건너뛴다.
+- 원본 ThingDef, ApparelProperties, Tool, VerbProperties, recipeMaker 및 변경할 수 있는 목록을 독립 복사한다.
+- 고유 shortHash를 지정하고 `DefDatabase<ThingDef>.InitializeShortHashDictionary()`를 갱신한다.
+- 생성된 장비의 implied recipe는 `RecipeDefGenerator.ImpliedRecipeDefs()`와 `DefGenerator.AddImpliedDef<RecipeDef>`를 사용한다.
+
+## 알려진 제한
+
+- 모든 ThingDef 필드를 자동 편집하는 범용 리플렉션 편집기는 아직 없다.
+- 개별 Tool/Verb마다 따로 값을 지정하는 기능은 아직 없다.
+- 모든 Comps 및 ModExtensions 내부 구조 편집은 아직 없다.
+- Stat Factor는 착용 의류와 주 무기에 적용한다. 다른 장비 슬롯은 별도 검토 후 추가한다.
+- 즉시 DefDatabase를 변경하지 않는다. 저장한 연결은 게임 재시작 후 생성한다.
+- 실제 RimWorld 1.7 참조 DLL이 없는 환경에서는 빌드 성공을 주장하지 않는다. 사용자의 설치 환경에서 `Build.bat`으로 확인한다.
+
+## 완료 시 문서 갱신
+
+기능 또는 구조가 바뀌면 이 문서와 한국어/영어 README를 함께 갱신한다. 공통 Build.bat, 경로, About 버전, CHANGELOG 및 누적 커밋 규칙은 베이스 README.MD를 따른다.

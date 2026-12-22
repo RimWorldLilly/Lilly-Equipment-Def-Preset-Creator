@@ -1,0 +1,5 @@
+v1.0.1
+- [추가] 의류·무기 장비 Def 프리셋 제작기 신규 프로젝트 생성
+- [추가] 사용자 분류/독립 프리셋 및 원본 장비 연결 UI
+- [추가] Stat Bases/Factors/Offsets 및 Apparel/Weapon 기본 오버라이드
+- [문서] 한국어·영어 README와 AI 작업 가이드 추가

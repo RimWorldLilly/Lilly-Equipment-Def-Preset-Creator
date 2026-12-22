@@ -1,0 +1,30 @@
+<?xml version="1.0" encoding="utf-8"?>
+<ModMetaData>
+  <name>Lilly Equipment Def Preset Creator</name>
+  <packageId>Lilly.EquipmentDefPresetCreator</packageId>
+  <author>Lilly</author>
+  <url>https://github.com/RimWorldLilly/Lilly-Equipment-Def-Preset-Creator</url>
+  <supportedVersions>
+    <li>1.7</li>
+  </supportedVersions>
+  <modDependencies>
+    <li>
+      <packageId>brrainz.harmony</packageId>
+      <displayName>Harmony</displayName>
+      <steamWorkshopUrl>steam://url/CommunityFilePage/2009463077</steamWorkshopUrl>
+      <downloadUrl>https://github.com/pardeike/HarmonyRimWorld/releases/latest</downloadUrl>
+    </li>
+  </modDependencies>
+  <loadAfter>
+    <li>brrainz.harmony</li>
+  </loadAfter>
+  <description><![CDATA[
+RimWorld 1.7 장비 ThingDef 프리셋 제작 도구입니다. 의류와 무기의 설정 프리셋을 독립적으로 관리하고 여러 원본 장비에 재사용해 별도 Def를 생성합니다.
+
+A RimWorld 1.7 equipment Def preset creator. Manage reusable apparel and weapon presets, then apply them to selected source equipment to register independent cloned ThingDefs.
+
+한국어 설명서: https://github.com/RimWorldLilly/Lilly-Equipment-Def-Preset-Creator/blob/main/README.ko.md
+English guide: https://github.com/RimWorldLilly/Lilly-Equipment-Def-Preset-Creator/blob/main/README.en.md
+]]></description>
+  <modVersion IgnoreIfNoMatchingField="True">1.0.1</modVersion>
+</ModMetaData>

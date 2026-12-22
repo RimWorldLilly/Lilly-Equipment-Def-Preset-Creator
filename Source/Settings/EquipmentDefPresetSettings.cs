@@ -1,0 +1,72 @@
+using System;
+using System.Collections.Generic;
+using System.Linq;
+using Verse;
+
+namespace Lilly.EquipmentDefPresetCreator.Settings
+{
+    public sealed class EquipmentDefPresetSettings : ModSettings
+    {
+        public List<EquipmentPresetCategory> Categories = new List<EquipmentPresetCategory>();
+        public List<EquipmentDefPreset> Presets = new List<EquipmentDefPreset>();
+        public List<EquipmentCloneBinding> CloneBindings = new List<EquipmentCloneBinding>();
+
+        public override void ExposeData()
+        {
+            base.ExposeData();
+            Scribe_Collections.Look(ref Categories, "categories", LookMode.Deep);
+            Scribe_Collections.Look(ref Presets, "presets", LookMode.Deep);
+            Scribe_Collections.Look(ref CloneBindings, "cloneBindings", LookMode.Deep);
+            if (Scribe.mode == LoadSaveMode.PostLoadInit)
+                EnsureDefaults();
+        }
+
+        public void EnsureDefaults()
+        {
+            Categories ??= new List<EquipmentPresetCategory>();
+            Presets ??= new List<EquipmentDefPreset>();
+            CloneBindings ??= new List<EquipmentCloneBinding>();
+
+            Categories.RemoveAll(x => x == null);
+            Presets.RemoveAll(x => x == null);
+            CloneBindings.RemoveAll(x => x == null || string.IsNullOrWhiteSpace(x.PresetId)
+                || string.IsNullOrWhiteSpace(x.SourceDefName));
+
+            foreach (EquipmentPresetCategory category in Categories)
+            {
+                if (string.IsNullOrWhiteSpace(category.Id))
+                    category.Id = Guid.NewGuid().ToString("N");
+                if (string.IsNullOrWhiteSpace(category.Name))
+                    category.Name = "새 분류";
+            }
+
+            if (Categories.Count == 0)
+            {
+                Categories.Add(new EquipmentPresetCategory("의류"));
+                Categories.Add(new EquipmentPresetCategory("무기"));
+                Categories.Add(new EquipmentPresetCategory("공통 장비"));
+            }
+
+            foreach (EquipmentDefPreset preset in Presets)
+            {
+                preset.EnsureDefaults();
+                if (!Categories.Any(x => x.Id == preset.CategoryId))
+                    preset.CategoryId = Categories[0].Id;
+            }
+
+            var seen = new HashSet<string>(StringComparer.Ordinal);
+            CloneBindings = CloneBindings
+                .Where(x => seen.Add(x.PresetId + "\n" + x.SourceDefName)).ToList();
+        }
+
+        public EquipmentDefPreset GetPreset(string id)
+        {
+            return Presets.FirstOrDefault(x => x != null && x.Id == id);
+        }
+
+        public EquipmentPresetCategory GetCategory(string id)
+        {
+            return Categories.FirstOrDefault(x => x != null && x.Id == id);
+        }
+    }
+}

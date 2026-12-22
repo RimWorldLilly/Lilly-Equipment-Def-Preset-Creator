@@ -1,0 +1,8 @@
+.vs/
+.vscode/
+[Bb]in/
+[Oo]bj/
+Assemblies/*.dll
+Assemblies/*.pdb
+*.user
+*.suo
