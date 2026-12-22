@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using System.Linq;
 using Verse;
 
 namespace Lilly.EquipmentDefPresetCreator.Settings
@@ -72,6 +73,7 @@ namespace Lilly.EquipmentDefPresetCreator.Settings
         public List<EquipmentStatOverride> StatBases = new List<EquipmentStatOverride>();
         public List<EquipmentStatOverride> StatFactors = new List<EquipmentStatOverride>();
         public List<EquipmentStatOverride> StatOffsets = new List<EquipmentStatOverride>();
+        public List<string> SelectedSourceDefNames = new List<string>();
 
         public bool ReplaceTradeTags;
         public List<string> TradeTags = new List<string>();
@@ -119,6 +121,11 @@ namespace Lilly.EquipmentDefPresetCreator.Settings
             StatBases ??= new List<EquipmentStatOverride>();
             StatFactors ??= new List<EquipmentStatOverride>();
             StatOffsets ??= new List<EquipmentStatOverride>();
+            SelectedSourceDefNames ??= new List<string>();
+            SelectedSourceDefNames = SelectedSourceDefNames
+                .Where(value => !string.IsNullOrWhiteSpace(value))
+                .Distinct(StringComparer.Ordinal)
+                .OrderBy(value => value, StringComparer.Ordinal).ToList();
             TradeTags ??= new List<string>();
             ApparelTags ??= new List<string>();
             BodyPartGroupDefNames ??= new List<string>();
@@ -141,6 +148,7 @@ namespace Lilly.EquipmentDefPresetCreator.Settings
             Scribe_Collections.Look(ref StatBases, "statBases", LookMode.Deep);
             Scribe_Collections.Look(ref StatFactors, "statFactors", LookMode.Deep);
             Scribe_Collections.Look(ref StatOffsets, "statOffsets", LookMode.Deep);
+            Scribe_Collections.Look(ref SelectedSourceDefNames, "selectedSourceDefNames", LookMode.Value);
             Scribe_Values.Look(ref ReplaceTradeTags, "replaceTradeTags", false);
             Scribe_Collections.Look(ref TradeTags, "tradeTags", LookMode.Value);
             Scribe_Values.Look(ref ReplaceApparelTags, "replaceApparelTags", false);
@@ -165,6 +173,32 @@ namespace Lilly.EquipmentDefPresetCreator.Settings
             Scribe_Values.Look(ref RangedCooldown, "rangedCooldown", 1f);
             if (Scribe.mode == LoadSaveMode.PostLoadInit)
                 EnsureDefaults();
+        }
+    }
+
+    public sealed class EquipmentSelectionListPreset : IExposable
+    {
+        public string Id;
+        public string Name = "새 장비 목록";
+        public List<string> SourceDefNames = new List<string>();
+
+        public EquipmentSelectionListPreset() { Id = Guid.NewGuid().ToString("N"); }
+
+        public void EnsureDefaults()
+        {
+            if (string.IsNullOrWhiteSpace(Id)) Id = Guid.NewGuid().ToString("N");
+            if (string.IsNullOrWhiteSpace(Name)) Name = "새 장비 목록";
+            SourceDefNames ??= new List<string>();
+            SourceDefNames = SourceDefNames.Where(value => !string.IsNullOrWhiteSpace(value))
+                .Distinct(StringComparer.Ordinal).OrderBy(value => value, StringComparer.Ordinal).ToList();
+        }
+
+        public void ExposeData()
+        {
+            Scribe_Values.Look(ref Id, "id");
+            Scribe_Values.Look(ref Name, "name", "새 장비 목록");
+            Scribe_Collections.Look(ref SourceDefNames, "sourceDefNames", LookMode.Value);
+            if (Scribe.mode == LoadSaveMode.PostLoadInit) EnsureDefaults();
         }
     }
 
