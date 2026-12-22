@@ -1,3 +1,6 @@
+v1.13.85
+- [빌드] GitHub Actions에서 컴파일한 DLL을 Assemblies 폴더에 커밋
+
 v1.13.0
 - [추가] 공통 스탯 표의 각 StatDef 행에서 Base / Factor / Offset 설정을 개별 제거하는 X 버튼 추가
 - [추가] 원본 ThingDef의 statBases와 equippedStatOffsets를 비운 뒤 체크된 스탯만 적용하는 옵션 추가
