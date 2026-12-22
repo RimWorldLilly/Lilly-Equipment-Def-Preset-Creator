@@ -25,10 +25,9 @@
 - 각 원본 장비 모드 그룹 헤더에 `모두 선택`/`선택 해제` 버튼을 둔다. 현재 검색 결과에서 해당 모드 그룹에 표시된 장비만 변경하며, 접힌 그룹에서도 버튼은 동작해야 한다.
 - 복제 대상 탭의 원본 장비 목록 오른쪽에 필터 패널을 둔다. Covered Body Parts(BodyPartGroupDef), Apparel Tags, Trade Tags, Apparel Layers를 원본 의류 Def의 실제 값에서 동적으로 수집해 체크박스로 제공한다. 예를 들어 Royalty는 Apparel Tags 필터 항목으로 표시한다. 각 분류 안에서는 선택한 값 중 하나라도 일치하면 통과(OR), 여러 분류를 선택하면 각 분류 조건을 모두 만족해야 통과(AND)한다. 필터 전체 선택/해제 버튼은 필터 패널의 현재 검색 결과에 적용한다. 필터 상태는 복제 대상 의류 탭의 임시 UI 상태이며 프리셋에 저장하지 않는다.
 - 원본 장비 목록의 스크롤 위치는 프리셋의 CategoryId를 키로 하는 메모리 딕셔너리에 보관한다. 프리셋 전환 직전에 이전 분류의 위치를 저장하고 다음 분류의 저장 위치를 복원한다. 동일 분류 내 프리셋은 같은 스크롤 위치를 공유한다.
-- 프리셋 관리 화면의 중간 `프리셋 목록` 패널 폭은 이전 계산 폭의 절반(23% → 11.5%, 최소 105px)으로 둔다.
+- 프리셋 관리 화면은 별도 분류 패널을 제거하고, 좌측에 하나의 `분류 및 프리셋` 목록을 둔다. 분류는 접이식 그룹 헤더이며 프리셋은 각 분류 아래에 직접 나열한다. 검색은 모든 분류의 프리셋을 대상으로 하며 분류 추가·이름 변경·삭제를 유지한다.
 - 프리셋 삭제와 저장 버튼은 탭 전환과 떨어진 편집 패널 하단 고정 푸터에 배치한다.
-- 프리셋 편집기는 `기본 / 스탯 / ThingCategory / 거래 태그 / 제작 재료 / 제작 옵션 / 의류 / 무기 / 복제 대상 의류` 상단 탭으로 설정을 분리한다. 의류 전용 탭은 무기 전용 프리셋에서 숨기고, 무기 전용 탭은 의류 전용 프리셋에서 숨긴다. ThingCategory와 Trade Tags는 별도 탭으로 나눈다. 제작은 재료/옵션 탭으로 나누고 복제 대상은 현재 프리셋의 전용 탭에서 선택한다. 각 탭은 자체 Copy/Paste 및 이름 지정 Save/Load를 제공한다. 프리셋 Save/Delete 버튼은 탭 바에서 분리한 하단 푸터에 둔다. 탭마다 스크롤 위치와 콘텐츠 높이를 독립적으로 기억한다. 탭 바 전체는 어두운 프레임으로 감싸고 각 탭은 개별 배경·테두리를 가진다. 선택 탭은 청색 배경, 밝은 외곽선, 상단 강조선, Medium 글꼴로 표시하고, 비선택/마우스 오버 상태도 서로 다른 배경과 글자색을 사용해 명확히 구분한다.
-- 프리셋 관리 화면의 좌측 `분류`와 `프리셋 목록` 패널은 동일한 가로 폭을 사용하며, 두 패널의 합산 폭과 간격은 기존과 동일하게 유지한다.
+- 프리셋 편집기는 `기본 / 스탯 / ThingCategory / 거래 태그 / 제작 재료 / 제작 옵션 / 레시피 제작대 / 어필 태그 / 바디 파츠 / 어필 레이어 / 무기 / 복제 대상 의류` 상단 탭으로 설정을 분리한다. BodyPartGroupDef와 ApparelLayerDef, 레시피 제작대 설정은 각각 독립 탭에서 편집한다. 의류 전용 탭은 무기 전용 프리셋에서 숨기고, 무기 전용 탭은 의류 전용 프리셋에서 숨긴다. ThingCategory와 Trade Tags는 별도 탭으로 나눈다. 제작은 재료/옵션 탭으로 나누고 복제 대상은 현재 프리셋의 전용 탭에서 선택한다. 각 탭은 자체 Copy/Paste 및 이름 지정 Save/Load를 제공한다. 프리셋 Save/Delete 버튼은 탭 바에서 분리한 하단 푸터에 둔다. 탭마다 스크롤 위치와 콘텐츠 높이를 독립적으로 기억한다. 탭 바 전체는 어두운 프레임으로 감싸고 각 탭은 개별 배경·테두리를 가진다. 선택 탭은 청색 배경, 밝은 외곽선, 상단 강조선, Medium 글꼴로 표시하고, 비선택/마우스 오버 상태도 서로 다른 배경과 글자색을 사용해 명확히 구분한다.
 - 프리셋 편집 화면의 적용 장비 유형 라디오(전체 장비/의류/무기)는 프리셋 이름 입력란보다 위에 표시한다.
 - 최초 개발 범위는 의류와 무기 등 장비류에 한정한다.
 - 복제 Def는 게임 로딩 완료 시점에 등록한다. UI에서 원본-프리셋 연결을 저장하면 다음 게임 시작 때 생성한다.
@@ -61,16 +60,16 @@
 - Stat Bases는 `ThingDef.statBases`, Stat Offsets는 `ThingDef.equippedStatOffsets`에 적용한다.
 - `+ StatDef` 선택창은 StatDef를 `StatCategoryDef`별로 그룹화한 카탈로그로 표시한다. 카테고리를 선택하면 해당 분류의 스탯 목록을 열며, 이미 해당 프리셋 목록에 추가된 StatDef는 선택 항목에서 제외한다. 태그와 Def 목록 편집은 자유 입력 대신 검색 가능한 체크박스 다중 선택 UI를 사용한다.
 - Stat Factors는 `EquipmentStatFactorsExtension`에 저장하고 Harmony postfix에서 착용 의류 및 주 무기에 적용한다.
-- Trade Tags와 Apparel Tags는 해당 값을 선언한 ThingDef의 출처 모드별로 그룹화한다. 같은 태그가 여러 모드에 선언되어 있으면 각 그룹에 보이지만 체크 상태는 공유한다.
+- Trade Tags와 Apparel Tags는 좌우 분할 선택기를 사용한다. 왼쪽에 출처 모드 목록, 오른쪽에 선택한 모드에서 선언한 값을 표시한다. 같은 태그가 여러 모드에 선언되어 있으면 각 그룹에 보이지만 체크 상태는 공유한다.
 - `DrawStringList`와 `DrawDefList`의 각 체크 목록에는 이름을 입력하는 저장/불러오기와 임시 복사/붙여넣기 도구 모음을 제공한다. 이름 붙인 목록은 ModSettings에 저장하고, 같은 ListType끼리만 불러오거나 붙여넣는다. ListType은 Tag/Def와 각 목록 라벨 조합으로 구분해 BodyPartGroupDef, Apparel Tags, 제작대 등 서로 다른 목록이 섞이지 않게 한다. 복사/붙여넣기는 현재 실행 중 UI의 임시 클립보드이며, 저장/불러오기는 게임 설정에 지속 보관한다.
 - 공통 Stat Bases / Stat Factors / Stat Offsets는 현재 프리셋에서 임시 복사해 다른 프리셋에 붙여넣을 수 있다. 이름 있는 EquipmentCommonStatPreset 목록은 EquipmentDefPresetSettings.CommonStatPresets에 저장되며, 세 목록의 값과 Enabled 상태를 함께 보존한다.
-- BodyPartGroupDef와 ApparelLayerDef도 Def의 출처 모드별 접이식 그룹으로 표시한다. `DrawStringList` 및 `DrawDefList`의 각 모드 그룹 헤더에는 `모두 선택`/`선택 해제` 버튼을 나란히 배치한다. 버튼은 현재 검색 결과에서 해당 모드에 표시된 항목만 변경하고, 그룹이 접혀 있어도 동작한다. 목록 상단의 전체 선택/해제는 전체 검색 결과에 적용한다. 저장된 미등록 값은 별도 그룹에 보존한다. 같은 이름의 태그는 기존 데이터 모델상 선택 상태를 공유하므로, 한 그룹에서 해제하면 동일 태그가 있는 다른 그룹에도 해제 상태가 반영된다.
+- BodyPartGroupDef와 ApparelLayerDef도 좌우 분할 선택기를 사용한다. 왼쪽에 출처 모드, 오른쪽에 해당 Def 목록을 표시한다. `DrawStringList` 및 `DrawDefList`의 각 모드 그룹 헤더에는 `모두 선택`/`선택 해제` 버튼을 나란히 배치한다. 버튼은 현재 검색 결과에서 해당 모드에 표시된 항목만 변경하고, 그룹이 접혀 있어도 동작한다. 목록 상단의 전체 선택/해제는 전체 검색 결과에 적용한다. 저장된 미등록 값은 별도 그룹에 보존한다. 같은 이름의 태그는 기존 데이터 모델상 선택 상태를 공유하므로, 한 그룹에서 해제하면 동일 태그가 있는 다른 그룹에도 해제 상태가 반영된다.
 - BodyPartGroupDef 자체에는 고정 부모/자식 목록이 없다. UI는 설치된 종족의 `race.body.AllParts`에서 해당 그룹이 적용된 `BodyPartRecord`를 찾고, 각 record의 `parent` 체인에 있는 상위 부위와 상위 record의 그룹을 집계한다. 확인되는 경우 항목 옆에 `상위 그룹` 및 `상위 부위`를 표시하고, 종족별 차이가 있을 수 있음을 툴팁에 명시한다.
 - 태그·Def 목록의 각 항목 체크박스는 왼쪽, 이름은 오른쪽에 둔다. 적용 장비 유형 라디오도 표시 왼쪽·이름 오른쪽의 공통 UI 함수를 사용한다. ApparelLayerDef는 별도의 DefName 직접 입력도 허용한다. 등록되지 않은 이름은 생성 시 null 필터링으로 적용 대상에서 제외한다. 검색은 기존 선택을 지우지 않으며, 각 대응 Replace 옵션이 켜진 경우 선택 목록 전체로 교체한다.
-- 프리셋별 제작/분류 오버라이드는 ThingCategoryDef 목록, 다중 제작 재료와 수량(costList), recipeMaker.workAmount, costStuffCount, stuffCategories, recipeMaker.recipeUsers 모드를 포함한다. 재료 후보 UI는 ThingCategoryDef의 parent, childCategories, childThingDefs로 계층을 구성하며 접기 상태는 UI 임시 상태다. 각 필드는 개별 상속/직접 설정 스위치를 가지며, 프리셋 복제 시 모든 값과 목록을 깊은 복사한다.
+- 프리셋별 제작/분류 오버라이드는 ThingCategoryDef 목록, 다중 제작 재료와 수량(costList), recipeMaker.workAmount, costStuffCount, stuffCategories, recipeMaker.recipeUsers 모드를 포함한다. 제작 재료 후보 UI는 왼쪽에 ThingCategoryDef parent/childCategories 계층, 오른쪽에 선택 분류의 childThingDefs를 표시한다. 레시피 제작대 설정은 별도 RecipeWorktables 탭으로 분리한다. 각 필드는 개별 상속/직접 설정 스위치를 가지며, 프리셋 복제 시 모든 값과 목록을 깊은 복사한다.
 - 전용 제작대 Def는 `Defs/ThingDefs_Buildings/Lilly_EquipmentTable.xml`이며, `Patches/WorkGiverDef_EquipmentTable.xml`에서 `DoBillsMakeApparel`과 `DoBillsMakeWeapons`의 `fixedBillGiverDefs`에 등록한다. 이전 Lilly Apparel Stat Cloner의 1×1 table texture를 재사용한다.
 - EquipmentDefPreset은 첫 초기화 때 `Lilly_EquipmentTable`이 존재하고 제작대 선택이 비어 있으면 RecipeUserMode.Add 및 전용 제작대를 기본 등록한다. `DedicatedEquipmentWorkTableDefaultInitialized` 플래그로 기존 사용자 선택을 덮어쓰지 않는다.
-- CraftingMaterials와 CraftingOptions 탭은 해당 탭의 설정만 편집한다. 탭 템플릿은 PresetTabPresets에 TabType과 전체 프리셋 스냅샷으로 저장하며, 불러오기와 붙여넣기는 현재 탭 타입의 필드만 덮어쓴다. 다른 탭 타입 간 붙여넣기는 차단한다.
+- CraftingMaterials, CraftingOptions, RecipeWorktables 탭은 해당 탭의 설정만 편집한다. 탭 템플릿은 PresetTabPresets에 TabType과 전체 프리셋 스냅샷으로 저장하며, 불러오기와 붙여넣기는 현재 탭 타입의 필드만 덮어쓴다. 다른 탭 타입 간 붙여넣기는 차단한다.
 - 제작 재료 직접 설정이 켜지고 목록이 비어 있으면 비용 0으로 적용한다. 유효하지 않은 저장 재료만 존재하면 원본 비용을 보존하고 경고를 남긴다. RecipeUserMode.None은 clone의 recipeMaker를 null로 만들어 자동 레시피 생성을 막는다.
 - 무기 Tool 수치는 복사된 모든 Tool에 적용한다.
 - 원거리 Verb 수치는 `VerbProperties.IsMeleeAttack == false`인 복사본에 적용한다.
