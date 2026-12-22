@@ -106,6 +106,7 @@ namespace Lilly.EquipmentDefPresetCreator
                 {
                     bindings.RemoveAt(i);
                     i--;
+                    continue;
                 }
                 rowY += 34f;
             }
