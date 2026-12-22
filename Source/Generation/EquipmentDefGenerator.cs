@@ -723,10 +723,8 @@ namespace Lilly.EquipmentDefPresetCreator.Generation
                 case EquipmentRecipeUserMode.Replace:
                     if (clone.recipeMaker == null)
                     {
-                        // Some mods define crafting through explicit RecipeDefs instead of recipeMaker.
-                        // Those recipes are copied separately after all equipment Defs have been created.
-                        Log.Message("[Lilly Equipment Def Preset Creator] recipeMaker가 없습니다. 별도 RecipeDef 연결을 확인합니다: "
-                            + clone.defName);
+                        // Worktable selection for standalone RecipeDefs is applied later,
+                        // directly to the generated RecipeDef.recipeUsers list.
                         break;
                     }
 
@@ -901,6 +899,13 @@ namespace Lilly.EquipmentDefPresetCreator.Generation
                     && recipe.products.Any(product => product != null && product.thingDef == entry.Source))
                 .ToList();
 
+            if (entry.Clone.recipeMaker == null)
+            {
+                Log.Message("[Lilly Equipment Def Preset Creator] 독립 RecipeDef 확인: "
+                    + entry.Source.defName + " / " + matchingRecipes.Count
+                    + "개. 지정 제작대는 복제 RecipeDef에 직접 연결합니다.");
+            }
+
             int generatedCount = 0;
             foreach (RecipeDef sourceRecipe in matchingRecipes)
             {
@@ -950,8 +955,8 @@ namespace Lilly.EquipmentDefPresetCreator.Generation
 
             if (entry.Clone.recipeMaker == null && matchingRecipes.Count == 0)
             {
-                Log.Warning("[Lilly Equipment Def Preset Creator] 원본 장비에 recipeMaker와 결과물 RecipeDef가 모두 없습니다: "
-                    + entry.Source.defName);
+                Log.Warning("[Lilly Equipment Def Preset Creator] 원본 장비의 결과물 RecipeDef를 찾지 못했습니다. "
+                    + "해당 장비를 결과물로 등록한 RecipeDef가 있는지 확인하세요: " + entry.Source.defName);
             }
 
             return generatedCount;

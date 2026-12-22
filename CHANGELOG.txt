@@ -1,3 +1,8 @@
+v1.13.0
+- [수정] recipeMaker가 없는 장비에서 불필요한 안내 로그 제거
+- [개선] 독립 RecipeDef 복제 시 원본 제작대 보유 여부와 무관하게 프리셋에서 지정한 제작대를 recipeUsers에 직접 연결
+- [진단] 독립 RecipeDef 검색 결과 개수와 복제 레시피가 없는 실제 원인만 로그에 표시
+
 v1.13.73
 - [빌드] GitHub Actions에서 컴파일한 DLL을 Assemblies 폴더에 커밋
 
