@@ -1004,7 +1004,7 @@ namespace Lilly.EquipmentDefPresetCreator.Generation
             ThingDef clone = entry.Clone;
             int workAmount = entry.Preset.OverrideRecipeWorkAmount
                 ? Math.Max(1, entry.Preset.RecipeWorkAmount)
-                : -1f;
+                : -1;
 
             clone.recipeMaker = new RecipeMakerProperties
             {
