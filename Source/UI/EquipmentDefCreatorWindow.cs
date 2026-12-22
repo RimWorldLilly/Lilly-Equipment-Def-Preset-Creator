@@ -59,6 +59,14 @@ namespace Lilly.EquipmentDefPresetCreator.UI
             new Dictionary<string, string>(StringComparer.Ordinal);
         private List<ThingDef> availableCraftingMaterials;
         private readonly HashSet<string> selectedSourceNames = new HashSet<string>(StringComparer.Ordinal);
+        private readonly Dictionary<string, Vector2> sourceScrollByCategory =
+            new Dictionary<string, Vector2>(StringComparer.Ordinal);
+        private Vector2 sourceFilterScroll;
+        private string sourceFilterSearch = "";
+        private readonly HashSet<string> sourceFilterBodyPartGroups = new HashSet<string>(StringComparer.Ordinal);
+        private readonly HashSet<string> sourceFilterApparelTags = new HashSet<string>(StringComparer.Ordinal);
+        private readonly HashSet<string> sourceFilterTradeTags = new HashSet<string>(StringComparer.Ordinal);
+        private readonly HashSet<string> sourceFilterApparelLayers = new HashSet<string>(StringComparer.Ordinal);
         private readonly HashSet<string> collapsedStatCategories = new HashSet<string>(StringComparer.Ordinal);
         private readonly HashSet<string> collapsedSourceMods = new HashSet<string>(StringComparer.Ordinal);
         private readonly HashSet<string> collapsedOptionGroups = new HashSet<string>(StringComparer.Ordinal);
@@ -657,9 +665,9 @@ namespace Lilly.EquipmentDefPresetCreator.UI
         {
             Section("공통 스탯", width, ref y);
             float actionGap = 4f;
-            float nameWidth = Mathf.Min(180f, width * 0.34f);
-            float actionWidth = Mathf.Max(42f, (width - nameWidth - actionGap * 4f) / 4f);
-            Rect nameRect = new Rect(0f, y, nameWidth, 23f);
+            float templateNameWidth = Mathf.Min(180f, width * 0.34f);
+            float actionWidth = Mathf.Max(42f, (width - templateNameWidth - actionGap * 4f) / 4f);
+            Rect nameRect = new Rect(0f, y, templateNameWidth, 23f);
             commonStatPresetName = Widgets.TextField(nameRect, commonStatPresetName ?? "");
             TooltipHandler.TipRegion(nameRect, "저장하거나 불러올 공통 스탯 템플릿 이름입니다.");
 
@@ -1534,12 +1542,20 @@ namespace Lilly.EquipmentDefPresetCreator.UI
         private void DrawCloneWork(Rect rect)
         {
             const float gap = 8f;
-            float leftWidth = Mathf.Max(110f, rect.width * 0.135f);
-            leftWidth = Mathf.Min(leftWidth, rect.width * 0.45f);
+            float leftWidth = Mathf.Clamp(rect.width * 0.135f, 110f, 210f);
+            float remainingWidth = Mathf.Max(0f, rect.width - leftWidth - gap * 2f);
+            float filterWidth = Mathf.Min(
+                Mathf.Clamp(rect.width * 0.23f, 210f, 320f),
+                Mathf.Max(170f, remainingWidth * 0.38f));
+            float sourceWidth = Mathf.Max(0f, remainingWidth - filterWidth);
+
             Rect left = new Rect(rect.x, rect.y, leftWidth, rect.height);
-            Rect right = new Rect(left.xMax + gap, rect.y, rect.xMax - left.xMax - gap, rect.height);
+            Rect source = new Rect(left.xMax + gap, rect.y, sourceWidth, rect.height);
+            Rect filters = new Rect(source.xMax + gap, rect.y, filterWidth, rect.height);
+
             DrawPresetSelector(left);
-            DrawSourceAndBindings(right);
+            DrawSourceAndBindings(source);
+            DrawSourceFilterPanel(filters, settings.GetPreset(selectedPresetForCloneId));
         }
 
 
@@ -1603,10 +1619,11 @@ namespace Lilly.EquipmentDefPresetCreator.UI
                     if (Widgets.ButtonInvisible(row))
                     {
                         SaveSelectionForPreset(settings.GetPreset(selectedPresetForCloneId));
+                        SaveSourceScrollForCurrentCategory();
                         selectedPresetForCloneId = preset.Id;
                         statNumericBuffers.Clear();
                         LoadSelectionForPreset(preset);
-                        sourceScroll = Vector2.zero;
+                        RestoreSourceScrollForCategory(preset.CategoryId);
                     }
 
                     GameFont oldFont = Text.Font;
@@ -1634,6 +1651,25 @@ namespace Lilly.EquipmentDefPresetCreator.UI
             return query.Length == 0
                 || (preset.Name ?? string.Empty).IndexOf(query, StringComparison.OrdinalIgnoreCase) >= 0
                 || (category.Name ?? string.Empty).IndexOf(query, StringComparison.OrdinalIgnoreCase) >= 0;
+        }
+
+        private void SaveSourceScrollForCurrentCategory()
+        {
+            EquipmentDefPreset currentPreset = settings.GetPreset(selectedPresetForCloneId);
+            if (!string.IsNullOrWhiteSpace(currentPreset?.CategoryId))
+                sourceScrollByCategory[currentPreset.CategoryId] = sourceScroll;
+        }
+
+        private void RestoreSourceScrollForCategory(string categoryId)
+        {
+            if (!string.IsNullOrWhiteSpace(categoryId)
+                && sourceScrollByCategory.TryGetValue(categoryId, out Vector2 savedScroll))
+            {
+                sourceScroll = savedScroll;
+                return;
+            }
+
+            sourceScroll = Vector2.zero;
         }
 
         private void SaveSelectionForPreset(EquipmentDefPreset preset)
@@ -1810,6 +1846,7 @@ namespace Lilly.EquipmentDefPresetCreator.UI
         {
             return DefDatabase<ThingDef>.AllDefsListForReading
                 .Where(x => EquipmentDefGenerator.IsSupportedEquipment(x, preset.Target))
+                .Where(MatchesSelectedSourceFilters)
                 .Where(x => string.IsNullOrWhiteSpace(sourceSearch)
                     || (x.label ?? "").IndexOf(sourceSearch, StringComparison.OrdinalIgnoreCase) >= 0
                     || x.defName.IndexOf(sourceSearch, StringComparison.OrdinalIgnoreCase) >= 0
@@ -1817,6 +1854,241 @@ namespace Lilly.EquipmentDefPresetCreator.UI
                     || (x.modContentPack?.PackageId ?? "").IndexOf(sourceSearch, StringComparison.OrdinalIgnoreCase) >= 0)
                 .OrderBy(x => x.label ?? x.defName, StringComparer.OrdinalIgnoreCase)
                 .ThenBy(x => x.defName, StringComparer.Ordinal).ToList();
+        }
+
+
+        private void DrawSourceFilterPanel(Rect rect, EquipmentDefPreset preset)
+        {
+            Widgets.DrawMenuSection(rect);
+            Rect inner = rect.ContractedBy(6f);
+            Rect titleRect = new Rect(inner.x, inner.y, inner.width, 24f);
+            Widgets.Label(titleRect, "원본 장비 필터");
+            TooltipHandler.TipRegion(titleRect,
+                "원본 의류의 속성으로 장비 목록을 좁힙니다. 같은 분류 안에서는 OR, 서로 다른 분류끼리는 AND 조건입니다.");
+
+            if (preset == null)
+            {
+                Widgets.Label(new Rect(inner.x, titleRect.yMax + 6f, inner.width, 24f), "프리셋을 먼저 선택하세요.");
+                return;
+            }
+
+            if (preset.Target == EquipmentPresetTarget.Weapon)
+            {
+                Widgets.Label(new Rect(inner.x, titleRect.yMax + 6f, inner.width, 48f),
+                    "의류 프리셋 또는 전체 장비 프리셋에서 사용할 수 있는 필터입니다.");
+                return;
+            }
+
+            List<SourceFilterGroup> groups = BuildSourceFilterGroups(preset);
+            float y = titleRect.yMax + 3f;
+            Rect searchRect = new Rect(inner.x, y, inner.width, 23f);
+            sourceFilterSearch = Widgets.TextField(searchRect, sourceFilterSearch ?? "");
+            TooltipHandler.TipRegion(searchRect,
+                "필터 이름, DefName 또는 태그 값을 검색합니다. 예: Royalty");
+            y += 26f;
+
+            const float buttonGap = 4f;
+            float buttonWidth = Mathf.Max(40f, (inner.width - buttonGap) * 0.5f);
+            Rect selectAllRect = new Rect(inner.x, y, buttonWidth, 23f);
+            if (Widgets.ButtonText(selectAllRect, "전체 선택"))
+                ApplySourceFilterSelection(groups, true);
+            TooltipHandler.TipRegion(selectAllRect,
+                "현재 필터 검색 결과에 표시된 모든 조건을 선택합니다.");
+
+            Rect clearRect = new Rect(selectAllRect.xMax + buttonGap, y, buttonWidth, 23f);
+            if (Widgets.ButtonText(clearRect, "전체 해제"))
+                ApplySourceFilterSelection(groups, false);
+            TooltipHandler.TipRegion(clearRect,
+                "현재 필터 검색 결과에 표시된 조건의 선택을 해제합니다. 검색 결과 밖의 선택은 유지합니다.");
+            y += 26f;
+
+            int selectedCount = sourceFilterBodyPartGroups.Count + sourceFilterApparelTags.Count
+                + sourceFilterTradeTags.Count + sourceFilterApparelLayers.Count;
+            Rect summaryRect = new Rect(inner.x, y, inner.width, 20f);
+            Widgets.Label(summaryRect, "활성 필터 " + selectedCount + "개");
+            TooltipHandler.TipRegion(summaryRect,
+                "선택한 필터가 하나 이상인 분류만 원본 장비 목록에 조건으로 적용됩니다.");
+            y += 22f;
+
+            Rect scrollRect = new Rect(inner.x, y, inner.width, Mathf.Max(0f, inner.yMax - y));
+            List<KeyValuePair<SourceFilterGroup, List<SourceFilterValue>>> visibleGroups = groups
+                .Select(group => new KeyValuePair<SourceFilterGroup, List<SourceFilterValue>>(
+                    group,
+                    group.Values.Where(value => MatchesSourceFilterSearch(value, sourceFilterSearch)).ToList()))
+                .Where(pair => pair.Value.Count > 0)
+                .ToList();
+
+            if (visibleGroups.Count == 0)
+            {
+                Widgets.Label(scrollRect, "표시할 필터 항목이 없습니다.");
+                return;
+            }
+
+            float contentHeight = 0f;
+            foreach (KeyValuePair<SourceFilterGroup, List<SourceFilterValue>> group in visibleGroups)
+                contentHeight += 24f + group.Value.Count * 22f + 5f;
+
+            Rect viewRect = new Rect(0f, 0f, Mathf.Max(0f, scrollRect.width - 16f),
+                Mathf.Max(scrollRect.height, contentHeight));
+            Widgets.BeginScrollView(scrollRect, ref sourceFilterScroll, viewRect);
+            float rowY = 0f;
+
+            foreach (KeyValuePair<SourceFilterGroup, List<SourceFilterValue>> group in visibleGroups)
+            {
+                Rect headerRect = new Rect(0f, rowY, viewRect.width, 22f);
+                Widgets.DrawBoxSolid(headerRect, new Color(0f, 0f, 0f, 0.22f));
+                Widgets.Label(new Rect(headerRect.x + 4f, headerRect.y + 2f,
+                    headerRect.width - 8f, 19f), Text.ClampTextWithEllipsis(headerRect, group.Key.Label));
+                rowY += 24f;
+
+                HashSet<string> selectedValues = GetSourceFilterSelection(group.Key);
+                foreach (SourceFilterValue option in group.Value)
+                {
+                    Rect itemRect = new Rect(0f, rowY, viewRect.width, 22f);
+                    bool isSelected = selectedValues.Contains(option.Value);
+                    DrawCheckboxWithLabel(itemRect, option.Label, ref isSelected);
+                    if (isSelected) selectedValues.Add(option.Value);
+                    else selectedValues.Remove(option.Value);
+                    TooltipHandler.TipRegion(itemRect,
+                        group.Key.Label + ": " + option.Value
+                        + "\n체크하면 이 속성을 가진 원본 의류만 표시합니다.");
+                    rowY += 22f;
+                }
+                rowY += 5f;
+            }
+
+            Widgets.EndScrollView();
+        }
+
+        private void ApplySourceFilterSelection(List<SourceFilterGroup> groups, bool selected)
+        {
+            string query = (sourceFilterSearch ?? string.Empty).Trim();
+            foreach (SourceFilterGroup group in groups)
+            {
+                HashSet<string> selectedValues = GetSourceFilterSelection(group.Key);
+                foreach (SourceFilterValue option in group.Values)
+                {
+                    if (!MatchesSourceFilterSearch(option, query)) continue;
+                    if (selected) selectedValues.Add(option.Value);
+                    else selectedValues.Remove(option.Value);
+                }
+            }
+        }
+
+        private static bool MatchesSourceFilterSearch(SourceFilterValue option, string searchText)
+        {
+            string query = (searchText ?? string.Empty).Trim();
+            return query.Length == 0
+                || (option.Value ?? string.Empty).IndexOf(query, StringComparison.OrdinalIgnoreCase) >= 0
+                || (option.Label ?? string.Empty).IndexOf(query, StringComparison.OrdinalIgnoreCase) >= 0;
+        }
+
+        private List<SourceFilterGroup> BuildSourceFilterGroups(EquipmentDefPreset preset)
+        {
+            List<ThingDef> apparelSources = DefDatabase<ThingDef>.AllDefsListForReading
+                .Where(source => source != null && source.apparel != null
+                    && EquipmentDefGenerator.IsSupportedEquipment(source, preset.Target))
+                .ToList();
+
+            IEnumerable<string> bodyPartGroups = apparelSources
+                .Where(source => source.apparel.bodyPartGroups != null)
+                .SelectMany(source => source.apparel.bodyPartGroups)
+                .Where(value => value != null)
+                .Select(value => value.defName);
+
+            IEnumerable<string> apparelTags = apparelSources
+                .Where(source => source.apparel.tags != null)
+                .SelectMany(source => source.apparel.tags)
+                .Where(value => !string.IsNullOrWhiteSpace(value));
+
+            IEnumerable<string> tradeTags = apparelSources
+                .Where(source => source.tradeTags != null)
+                .SelectMany(source => source.tradeTags)
+                .Where(value => !string.IsNullOrWhiteSpace(value));
+
+            IEnumerable<string> apparelLayers = apparelSources
+                .Where(source => source.apparel.layers != null)
+                .SelectMany(source => source.apparel.layers)
+                .Where(value => value != null)
+                .Select(value => value.defName);
+
+            return new List<SourceFilterGroup>
+            {
+                CreateSourceFilterGroup("BodyPartGroups", "가리는 신체 부위", bodyPartGroups, value =>
+                {
+                    BodyPartGroupDef definition = DefDatabase<BodyPartGroupDef>.GetNamedSilentFail(value);
+                    return definition == null ? value : definition.LabelCap.ToString() + " [" + value + "]";
+                }),
+                CreateSourceFilterGroup("ApparelTags", "Apparel Tags", apparelTags, value => value),
+                CreateSourceFilterGroup("TradeTags", "Trade Tags", tradeTags, value => value),
+                CreateSourceFilterGroup("ApparelLayers", "Apparel Layers", apparelLayers, value =>
+                {
+                    ApparelLayerDef definition = DefDatabase<ApparelLayerDef>.GetNamedSilentFail(value);
+                    return definition == null ? value : definition.LabelCap.ToString() + " [" + value + "]";
+                })
+            };
+        }
+
+        private static SourceFilterGroup CreateSourceFilterGroup(
+            string key, string label, IEnumerable<string> values, Func<string, string> displayLabel)
+        {
+            return new SourceFilterGroup
+            {
+                Key = key,
+                Label = label,
+                Values = (values ?? Enumerable.Empty<string>())
+                    .Where(value => !string.IsNullOrWhiteSpace(value))
+                    .Distinct(StringComparer.Ordinal)
+                    .OrderBy(value => displayLabel(value), StringComparer.OrdinalIgnoreCase)
+                    .ThenBy(value => value, StringComparer.Ordinal)
+                    .Select(value => new SourceFilterValue
+                    {
+                        Value = value,
+                        Label = displayLabel(value)
+                    })
+                    .ToList()
+            };
+        }
+
+        private HashSet<string> GetSourceFilterSelection(SourceFilterGroup group)
+        {
+            switch (group.Key)
+            {
+                case "BodyPartGroups": return sourceFilterBodyPartGroups;
+                case "ApparelTags": return sourceFilterApparelTags;
+                case "TradeTags": return sourceFilterTradeTags;
+                case "ApparelLayers": return sourceFilterApparelLayers;
+                default: return new HashSet<string>(StringComparer.Ordinal);
+            }
+        }
+
+        private bool MatchesSelectedSourceFilters(ThingDef source)
+        {
+            if (sourceFilterBodyPartGroups.Count == 0 && sourceFilterApparelTags.Count == 0
+                && sourceFilterTradeTags.Count == 0 && sourceFilterApparelLayers.Count == 0)
+                return true;
+
+            if (source?.apparel == null) return false;
+
+            if (sourceFilterBodyPartGroups.Count > 0
+                && !(source.apparel.bodyPartGroups?.Any(value => value != null
+                    && sourceFilterBodyPartGroups.Contains(value.defName)) ?? false))
+                return false;
+
+            if (sourceFilterApparelTags.Count > 0
+                && !(source.apparel.tags?.Any(value => sourceFilterApparelTags.Contains(value)) ?? false))
+                return false;
+
+            if (sourceFilterTradeTags.Count > 0
+                && !(source.tradeTags?.Any(value => sourceFilterTradeTags.Contains(value)) ?? false))
+                return false;
+
+            if (sourceFilterApparelLayers.Count > 0
+                && !(source.apparel.layers?.Any(value => value != null
+                    && sourceFilterApparelLayers.Contains(value.defName)) ?? false))
+                return false;
+
+            return true;
         }
 
 
@@ -1990,6 +2262,19 @@ namespace Lilly.EquipmentDefPresetCreator.UI
             public string Label;
             public string PackageId;
             public List<ThingDef> Items = new List<ThingDef>();
+        }
+
+        private sealed class SourceFilterGroup
+        {
+            public string Key;
+            public string Label;
+            public List<SourceFilterValue> Values = new List<SourceFilterValue>();
+        }
+
+        private sealed class SourceFilterValue
+        {
+            public string Value;
+            public string Label;
         }
 
         private void AddSelectedBindings(EquipmentDefPreset preset)

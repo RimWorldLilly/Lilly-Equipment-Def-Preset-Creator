@@ -28,6 +28,8 @@ One source equipment Def can be linked to multiple presets. Use different DefNam
 - The mod settings main screen has separate `Preset Manager` and `Clone Work` entry buttons. Each opens its workspace directly; there is no tab switcher inside the full-screen workspace.
 - Source equipment is grouped into collapsible source-mod sections and shown as 64×64 icon tiles. Search matches the label, DefName, source mod name, and PackageId.
 - Each source-mod header has `Select All` and `Deselect` buttons for the equipment visible in that mod's current search results. The buttons remain available while the group is collapsed and do not affect other mods.
+- A dedicated filter pane sits at the far right of the source equipment list. Checkboxes filter by covered body parts (BodyPartGroupDefs), Apparel Tags (including tags such as Royalty), Trade Tags, and Apparel Layers. The filter pane's Select All / Deselect All buttons act on the current filter search results. Values within one filter group use OR logic; different groups are combined with AND logic.
+- The source equipment list remembers its scroll position per preset category. Switching presets in the same category keeps the position, and switching to another category and back restores that category's last position.
 - The target-type radio buttons appear before the preset name field.
 - Type-specific settings apply only to compatible source Defs.
 
