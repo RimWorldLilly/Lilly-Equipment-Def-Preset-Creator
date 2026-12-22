@@ -163,6 +163,21 @@ namespace Lilly.EquipmentDefPresetCreator.Settings
             // CloneBindings remains empty after its one-time migration.
         }
 
+        public void ReplaceWith(EquipmentDefPresetSettings source)
+        {
+            if (source == null)
+                throw new ArgumentNullException(nameof(source));
+
+            Categories = source.Categories ?? new List<EquipmentPresetCategory>();
+            Presets = source.Presets ?? new List<EquipmentDefPreset>();
+            CloneBindings = source.CloneBindings ?? new List<EquipmentCloneBinding>();
+            LegacyCloneQueueMigrated = source.LegacyCloneQueueMigrated;
+            SelectionListPresets = source.SelectionListPresets ?? new List<EquipmentSelectionListPreset>();
+            CommonStatPresets = source.CommonStatPresets ?? new List<EquipmentCommonStatPreset>();
+            OptionListPresets = source.OptionListPresets ?? new List<EquipmentOptionListPreset>();
+            PresetTabPresets = source.PresetTabPresets ?? new List<EquipmentPresetTabPreset>();
+        }
+
         public EquipmentDefPreset GetPreset(string id)
         {
             return Presets.FirstOrDefault(x => x != null && x.Id == id);

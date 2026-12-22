@@ -30,7 +30,8 @@
 - 프리셋 편집기는 `기본 / 스탯 / ThingCategory / 거래 태그 / 제작 재료 / 제작 옵션 / 레시피 제작대 / 어필 태그 / 바디 파츠 / 어필 레이어 / 무기 / 복제 대상 의류` 상단 탭으로 설정을 분리한다. BodyPartGroupDef와 ApparelLayerDef, 레시피 제작대 설정은 각각 독립 탭에서 편집한다. 의류 전용 탭은 무기 전용 프리셋에서 숨기고, 무기 전용 탭은 의류 전용 프리셋에서 숨긴다. ThingCategory와 Trade Tags는 별도 탭으로 나눈다. 제작은 재료/옵션 탭으로 나누고 복제 대상은 현재 프리셋의 전용 탭에서 선택한다. 각 탭은 자체 Copy/Paste 및 이름 지정 Save/Load를 제공한다. 프리셋 Save/Delete 버튼은 탭 바에서 분리한 하단 푸터에 둔다. 탭마다 스크롤 위치와 콘텐츠 높이를 독립적으로 기억한다. 탭 바 전체는 어두운 프레임으로 감싸고 각 탭은 개별 배경·테두리를 가진다. 선택 탭은 글자 크기를 바꾸지 않고 청색 배경, 밝은 외곽선, 상단 강조선, 밝은 글자색으로 표시하고, 비선택/마우스 오버 상태도 서로 다른 배경과 글자색을 사용해 명확히 구분한다.
 - 프리셋 편집 화면의 적용 장비 유형 라디오(전체 장비/의류/무기)는 프리셋 이름 입력란보다 위에 표시한다.
 - 최초 개발 범위는 의류와 무기 등 장비류에 한정한다.
-- 복제 Def는 게임 로딩 완료 시점에 등록한다. 각 프리셋의 SelectedSourceDefNames를 저장하면 다음 게임 시작 때 해당 목록에서 생성한다. 구버전의 CloneBindings는 최초 업그레이드 시 실제 대기 항목만 프리셋별 SelectedSourceDefNames로 이관하고 비운다.
+- 복제 Def는 Mod 생성자에서 `EquipmentDefPresetBootstrap.Schedule(this)`로 게임 로딩 완료 시점에 등록을 명시적으로 예약한다. 생성 예약/실행, 로드된 프리셋 수, 프리셋별 SelectedSourceDefNames 수, 장비 생성 및 레시피 처리 결과를 `[Lilly Equipment Def Preset Creator]` 로그로 남긴다. `[StaticConstructorOnStartup]`의 정적 초기화에만 의존하지 않는다. 각 프리셋의 SelectedSourceDefNames를 저장하면 다음 게임 시작 때 해당 목록에서 생성한다. 구버전의 CloneBindings는 최초 업그레이드 시 실제 대기 항목만 프리셋별 SelectedSourceDefNames로 이관하고 비운다.
+- Mod Options 메인 화면에서 전체 설정 백업을 이름 있는 XML로 저장·불러오기한다. 저장 위치는 `Config/LillyEquipmentDefPresetCreator/`이며 Categories, Presets, CloneBindings 마이그레이션 플래그, SelectionListPresets, CommonStatPresets, OptionListPresets, PresetTabPresets를 포함한다. 불러오기는 현재 ModSettings 인스턴스에 설정 데이터를 교체하고 즉시 기본 설정 파일에도 저장한다.
 
 ## 주요 파일
 

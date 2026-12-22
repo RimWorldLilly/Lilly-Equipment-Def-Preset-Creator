@@ -60,12 +60,25 @@ namespace Lilly.EquipmentDefPresetCreator.Generation
                 DefDatabase<ThingDef>.AllDefsListForReading.Select(x => x.shortHash));
             var generatedDefs = new List<ThingDef>();
             var generatedEntries = new List<GeneratedEquipmentEntry>();
+            int presetCount = settings.Presets.Count(item => item != null);
+            int selectedSourceCount = settings.Presets
+                .Where(item => item != null)
+                .Sum(item => (item.SelectedSourceDefNames ?? new List<string>())
+                    .Where(name => !string.IsNullOrWhiteSpace(name))
+                    .Distinct(StringComparer.Ordinal).Count());
+
+            Log.Message("[Lilly Equipment Def Preset Creator] 장비 생성기 시작. 프리셋: "
+                + presetCount + " / 복제 대상: " + selectedSourceCount);
 
             foreach (EquipmentDefPreset preset in settings.Presets.Where(item => item != null))
             {
-                foreach (string sourceDefName in (preset.SelectedSourceDefNames ?? new List<string>())
+                List<string> selectedNames = (preset.SelectedSourceDefNames ?? new List<string>())
                     .Where(name => !string.IsNullOrWhiteSpace(name))
-                    .Distinct(StringComparer.Ordinal))
+                    .Distinct(StringComparer.Ordinal).ToList();
+                Log.Message("[Lilly Equipment Def Preset Creator] 프리셋 대상 확인: "
+                    + preset.Name + " / " + selectedNames.Count + "개");
+
+                foreach (string sourceDefName in selectedNames)
                 {
                     ThingDef source = DefDatabase<ThingDef>.GetNamedSilentFail(sourceDefName);
 
@@ -129,13 +142,21 @@ namespace Lilly.EquipmentDefPresetCreator.Generation
             }
 
             if (generatedDefs.Count == 0)
+            {
+                Log.Warning("[Lilly Equipment Def Preset Creator] 생성된 장비가 없습니다. 저장된 복제 대상 수: "
+                    + selectedSourceCount + ". 원본 Def 등록 여부, 프리셋 유형, DefName 충돌 및 초기화 로그를 확인하세요.");
                 return;
+            }
+
+            Log.Message("[Lilly Equipment Def Preset Creator] 장비 Def 생성 완료: "
+                + generatedDefs.Count + "개. 이제 레시피 생성을 처리합니다.");
 
             RefreshThingCategoryCaches(generatedDefs);
             GenerateRecipeDefs(generatedEntries);
             DefDatabase<ThingDef>.InitializeShortHashDictionary();
             ApparelProperties.ResetStaticData();
             PawnApparelGenerator.Reset();
+            Log.Message("[Lilly Equipment Def Preset Creator] 생성 장비 및 레시피 후처리가 완료되었습니다.");
         }
 
         public static bool IsSupportedEquipment(ThingDef def, EquipmentPresetTarget target)
