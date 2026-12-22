@@ -1,3 +1,6 @@
+v1.8.23
+- [빌드] GitHub Actions에서 컴파일한 DLL을 Assemblies 폴더에 커밋
+
 v1.8.22
 - [빌드] GitHub Actions에서 빌드 성공 시 컴파일된 DLL을 main 브랜치에 자동 커밋
 - [개선] 자동 빌드 커밋과 함께 About 버전 및 CHANGELOG 누적 커밋 수 갱신
