@@ -1,3 +1,6 @@
+v1.13.79
+- [빌드] GitHub Actions에서 컴파일한 DLL을 Assemblies 폴더에 커밋
+
 v1.13.0
 - [추가] 원본 recipeMaker와 결과물 RecipeDef가 모두 없는 장비도, 프리셋에서 제작대 추가/교체를 지정하면 기본 제작 RecipeDef 자동 생성
 - [개선] 기본 레시피는 복제 장비의 제작 재료·Stuff 설정·수량·작업량을 사용하고 지정 제작대에 연결
