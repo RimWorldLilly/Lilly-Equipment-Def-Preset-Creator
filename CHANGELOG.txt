@@ -1,3 +1,7 @@
+v1.8.20
+- [수정] 필터 전체 선택 처리에서 그룹 객체를 키 문자열로 전달하던 컴파일 오류 해결
+- [문서] GitHub Actions 자동 빌드 및 성공 시 DLL Artifact 받는 방법 추가
+
 v1.8.19
 - [UI] 복제 작업창 맨 오른쪽에 원본 의류 속성 필터 패널 추가
 - [추가] 가리는 신체 부위, Apparel Tags, Trade Tags, Apparel Layers 체크박스 필터

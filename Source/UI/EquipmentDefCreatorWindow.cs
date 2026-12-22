@@ -1965,7 +1965,7 @@ namespace Lilly.EquipmentDefPresetCreator.UI
             string query = (sourceFilterSearch ?? string.Empty).Trim();
             foreach (SourceFilterGroup group in groups)
             {
-                HashSet<string> selectedValues = GetSourceFilterSelection(group.Key);
+                HashSet<string> selectedValues = GetSourceFilterSelection(group);
                 foreach (SourceFilterValue option in group.Values)
                 {
                     if (!MatchesSourceFilterSearch(option, query)) continue;
