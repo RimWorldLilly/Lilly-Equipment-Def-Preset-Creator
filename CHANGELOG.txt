@@ -1,3 +1,6 @@
+v1.13.83
+- [빌드] GitHub Actions에서 컴파일한 DLL을 Assemblies 폴더에 커밋
+
 v1.13.0
 - [수정] 등록되지 않은 ApparelLayerDefName만 선택된 경우 복제 의류의 원본 레이어 목록을 보존해 빈 레이어로 인한 커버링 레이어 오류 방지
 - [개선] 직접 추가한 ApparelLayerDefName이 실제 DefDatabase에 존재하는지 UI에서 검증하고, 미등록 이름 입력 거부
