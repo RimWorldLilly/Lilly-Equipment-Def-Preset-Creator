@@ -48,6 +48,8 @@ namespace Lilly.EquipmentDefPresetCreator.UI
         private readonly HashSet<string> selectedSourceNames = new HashSet<string>(StringComparer.Ordinal);
         private readonly HashSet<string> collapsedStatCategories = new HashSet<string>(StringComparer.Ordinal);
         private readonly HashSet<string> collapsedSourceMods = new HashSet<string>(StringComparer.Ordinal);
+        private readonly HashSet<string> collapsedOptionGroups = new HashSet<string>(StringComparer.Ordinal);
+        private readonly Dictionary<string, string> bodyPartGroupHierarchyInfo = new Dictionary<string, string>(StringComparer.Ordinal);
         private readonly Dictionary<string, string> statNumericBuffers = new Dictionary<string, string>(StringComparer.Ordinal);
 
         public EquipmentDefCreatorWindow(EquipmentDefPresetCreatorMod mod, bool startInCloneWork = false)
@@ -56,6 +58,7 @@ namespace Lilly.EquipmentDefPresetCreator.UI
             tab = startInCloneWork ? MainTab.CloneWork : MainTab.Presets;
             settings = mod.Settings;
             settings.EnsureDefaults();
+            CacheBodyPartGroupHierarchyInfo();
             selectedCategoryId = settings.Categories.FirstOrDefault()?.Id;
             categoryRenameBuffer = settings.Categories.FirstOrDefault()?.Name ?? "";
             selectedPresetId = settings.Presets.FirstOrDefault()?.Id;
@@ -288,7 +291,7 @@ namespace Lilly.EquipmentDefPresetCreator.UI
                 "게임에서 표시되는 생성 장비 이름 뒤에 추가할 문자열입니다.");
 
             Rect overrideDescriptionRect = new Rect(0f, y, width, 24f);
-            Widgets.CheckboxLabeled(overrideDescriptionRect,
+            DrawCheckboxWithLabel(overrideDescriptionRect,
                 "원본 설명 대신 직접 작성한 설명 사용", ref preset.OverrideDescription);
             TooltipHandler.TipRegion(overrideDescriptionRect,
                 "켜면 생성 장비 설명을 아래 내용으로 교체합니다. 끄면 원본 설명을 유지합니다.");
@@ -298,7 +301,7 @@ namespace Lilly.EquipmentDefPresetCreator.UI
                     "생성 장비에 표시할 새 설명입니다. 위 옵션이 켜져 있을 때만 적용됩니다.");
 
             Rect stackCheckRect = new Rect(0f, y, width, 24f);
-            Widgets.CheckboxLabeled(stackCheckRect,
+            DrawCheckboxWithLabel(stackCheckRect,
                 "최대 중첩 수 직접 설정", ref preset.OverrideStackLimit);
             TooltipHandler.TipRegion(stackCheckRect,
                 "켜면 원본 장비의 최대 스택 수를 아래 값으로 덮어씁니다. 끄면 원본 값을 유지합니다.");
@@ -310,50 +313,46 @@ namespace Lilly.EquipmentDefPresetCreator.UI
             DrawStatSettingsTable(preset, width, ref y);
 
             Rect tradeTagsCheck = new Rect(0f, y, width, 24f);
-            Widgets.CheckboxLabeled(tradeTagsCheck,
+            DrawCheckboxWithLabel(tradeTagsCheck,
                 "Trade Tags를 아래 목록으로 교체", ref preset.ReplaceTradeTags);
             TooltipHandler.TipRegion(tradeTagsCheck,
                 "켜면 아래 선택한 Trade Tags로 원본 태그 전체를 교체합니다. 끄면 원본 태그에 선택한 태그를 추가합니다.");
             y += 26f;
             DrawStringList("Trade Tags", preset.TradeTags,
-                DefDatabase<ThingDef>.AllDefsListForReading
-                    .Where(def => def.tradeTags != null)
-                    .SelectMany(def => def.tradeTags),
+                BuildStringTagValues(false),
                 ref tradeTagSearch, width, ref y);
 
             if (preset.Target != EquipmentPresetTarget.Weapon)
             {
                 Section("의류 전용 설정", width, ref y);
                 Rect apparelTagsCheck = new Rect(0f, y, width, 24f);
-                Widgets.CheckboxLabeled(apparelTagsCheck,
+                DrawCheckboxWithLabel(apparelTagsCheck,
                     "Apparel Tags 교체", ref preset.ReplaceApparelTags);
                 TooltipHandler.TipRegion(apparelTagsCheck,
                     "켜면 생성 의류의 Apparel Tags를 아래 선택 목록으로 교체합니다. 끄면 원본 태그를 유지합니다.");
                 y += 26f;
                 DrawStringList("Apparel Tags", preset.ApparelTags,
-                    DefDatabase<ThingDef>.AllDefsListForReading
-                        .Where(def => def.apparel?.tags != null)
-                        .SelectMany(def => def.apparel.tags),
+                    BuildStringTagValues(true),
                     ref apparelTagSearch, width, ref y);
 
                 Rect coveredPartsCheck = new Rect(0f, y, width, 24f);
-                Widgets.CheckboxLabeled(coveredPartsCheck,
+                DrawCheckboxWithLabel(coveredPartsCheck,
                     "Covered Body Parts 교체", ref preset.ReplaceBodyPartGroups);
                 TooltipHandler.TipRegion(coveredPartsCheck,
                     "생성 의류가 가리는 신체 부위 그룹을 아래 선택 목록으로 교체합니다. 끄면 원본 설정을 유지합니다.");
                 y += 26f;
                 DrawDefList("BodyPartGroupDef", preset.BodyPartGroupDefNames,
-                    DefDatabase<BodyPartGroupDef>.AllDefsListForReading.Select(d => d.defName),
+                    DefDatabase<BodyPartGroupDef>.AllDefsListForReading,
                     ref bodyPartGroupSearch, width, ref y);
 
                 Rect apparelLayersCheck = new Rect(0f, y, width, 24f);
-                Widgets.CheckboxLabeled(apparelLayersCheck,
+                DrawCheckboxWithLabel(apparelLayersCheck,
                     "Apparel Layers 교체", ref preset.ReplaceApparelLayers);
                 TooltipHandler.TipRegion(apparelLayersCheck,
                     "생성 의류의 ApparelLayerDef 목록을 아래 선택 항목으로 교체합니다. 끄면 원본 레이어를 유지합니다.");
                 y += 26f;
                 DrawDefList("ApparelLayerDef", preset.ApparelLayerDefNames,
-                    DefDatabase<ApparelLayerDef>.AllDefsListForReading.Select(d => d.defName),
+                    DefDatabase<ApparelLayerDef>.AllDefsListForReading,
                     ref apparelLayerSearch, width, ref y);
                 DrawManualDefNameEntry("ApparelLayerDefName 직접 추가", preset.ApparelLayerDefNames,
                     ref apparelLayerManualInput, width, ref y);
@@ -411,7 +410,7 @@ namespace Lilly.EquipmentDefPresetCreator.UI
             {
                 float w = target == EquipmentPresetTarget.AnyEquipment ? 105f : 78f;
                 Rect targetRect = new Rect(x, y, w, 23f);
-                if (Widgets.RadioButtonLabeled(targetRect, TargetLabel(target), preset.Target == target))
+                if (DrawRadioButtonWithLabel(targetRect, TargetLabel(target), preset.Target == target))
                     preset.Target = target;
                 TooltipHandler.TipRegion(targetRect, target == EquipmentPresetTarget.AnyEquipment
                     ? "의류와 무기 모두에 적용할 수 있습니다."
@@ -739,122 +738,401 @@ namespace Lilly.EquipmentDefPresetCreator.UI
             public int OffsetEnabled;
         }
 
+        private const string SavedOnlyGroupKey = "__SAVED_ONLY__";
+
+        private sealed class ModGroupedValue
+        {
+            public string ModKey;
+            public string ModLabel;
+            public string PackageId;
+            public string Value;
+            public string Detail;
+        }
+
+        private static void DrawCheckboxWithLabel(Rect rect, string label, ref bool value)
+        {
+            Rect checkboxRect = new Rect(rect.x + 2f, rect.y + (rect.height - 20f) * 0.5f, 20f, 20f);
+            Widgets.Checkbox(new Vector2(checkboxRect.x, checkboxRect.y), ref value, 20f);
+
+            Rect labelRect = new Rect(rect.x + 27f, rect.y, Mathf.Max(0f, rect.width - 27f), rect.height);
+            Widgets.Label(labelRect, label);
+            if (Widgets.ButtonInvisible(labelRect))
+                value = !value;
+        }
+
+        private static bool DrawRadioButtonWithLabel(Rect rect, string label, bool chosen)
+        {
+            Rect radioRect = new Rect(rect.x + 1f, rect.y + (rect.height - 24f) * 0.5f, 24f, 24f);
+            bool clicked = Widgets.RadioButton(new Vector2(radioRect.x, radioRect.y), chosen);
+
+            Rect labelRect = new Rect(rect.x + 28f, rect.y, Mathf.Max(0f, rect.width - 28f), rect.height);
+            Widgets.Label(labelRect, label);
+            if (Widgets.ButtonInvisible(labelRect))
+                clicked = true;
+            return clicked;
+        }
+
+        private static string GetDefinitionModKey(Def definition)
+        {
+            string packageId = definition?.modContentPack?.PackageId;
+            return string.IsNullOrWhiteSpace(packageId)
+                ? definition?.modContentPack?.Name ?? "Ludeon.Core"
+                : packageId;
+        }
+
+        private static string GetDefinitionModLabel(Def definition)
+        {
+            string name = definition?.modContentPack?.Name;
+            return string.IsNullOrWhiteSpace(name) ? "Core" : name;
+        }
+
+        private static ModGroupedValue MakeModGroupedValue(Def definition, string value)
+        {
+            return new ModGroupedValue
+            {
+                ModKey = GetDefinitionModKey(definition),
+                ModLabel = GetDefinitionModLabel(definition),
+                PackageId = definition?.modContentPack?.PackageId ?? string.Empty,
+                Value = value
+            };
+        }
+
+        private static bool MatchesModGroupedValue(ModGroupedValue item, string searchText)
+        {
+            if (string.IsNullOrWhiteSpace(searchText)) return true;
+            return (item.Value ?? "").IndexOf(searchText, StringComparison.OrdinalIgnoreCase) >= 0
+                || (item.ModLabel ?? "").IndexOf(searchText, StringComparison.OrdinalIgnoreCase) >= 0
+                || (item.PackageId ?? "").IndexOf(searchText, StringComparison.OrdinalIgnoreCase) >= 0;
+        }
+
+        private List<ModGroupedValue> BuildStringTagValues(bool apparelTags)
+        {
+            var result = new List<ModGroupedValue>();
+            foreach (ThingDef definition in DefDatabase<ThingDef>.AllDefsListForReading)
+            {
+                if (definition == null) continue;
+                IEnumerable<string> tags = apparelTags ? definition.apparel?.tags : definition.tradeTags;
+                if (tags == null) continue;
+
+                foreach (string tag in tags)
+                {
+                    if (!string.IsNullOrWhiteSpace(tag))
+                        result.Add(MakeModGroupedValue(definition, tag));
+                }
+            }
+            return result;
+        }
+
+        private void CacheBodyPartGroupHierarchyInfo()
+        {
+            var parentGroupsByChild = new Dictionary<string, SortedSet<string>>(StringComparer.Ordinal);
+            var parentPartsByChild = new Dictionary<string, SortedSet<string>>(StringComparer.Ordinal);
+
+            foreach (ThingDef raceDef in DefDatabase<ThingDef>.AllDefsListForReading)
+            {
+                BodyDef body = raceDef?.race?.body;
+                if (body == null) continue;
+
+                foreach (BodyPartRecord part in body.AllParts)
+                {
+                    if (part?.groups == null || part.groups.Count == 0) continue;
+
+                    var ancestorGroups = new SortedSet<string>(StringComparer.OrdinalIgnoreCase);
+                    var ancestorParts = new SortedSet<string>(StringComparer.OrdinalIgnoreCase);
+                    for (BodyPartRecord parent = part.parent; parent != null; parent = parent.parent)
+                    {
+                        if (parent.groups != null)
+                        {
+                            foreach (BodyPartGroupDef parentGroup in parent.groups)
+                            {
+                                if (parentGroup != null)
+                                    ancestorGroups.Add(parentGroup.LabelCap.ToString());
+                            }
+                        }
+
+                        string parentLabel = parent.LabelCap;
+                        if (!string.IsNullOrWhiteSpace(parentLabel))
+                            ancestorParts.Add(parentLabel);
+                    }
+
+                    foreach (BodyPartGroupDef childGroup in part.groups)
+                    {
+                        if (childGroup == null) continue;
+                        if (!parentGroupsByChild.TryGetValue(childGroup.defName, out SortedSet<string> groups))
+                        {
+                            groups = new SortedSet<string>(StringComparer.OrdinalIgnoreCase);
+                            parentGroupsByChild.Add(childGroup.defName, groups);
+                        }
+                        foreach (string groupLabel in ancestorGroups)
+                            groups.Add(groupLabel);
+
+                        if (!parentPartsByChild.TryGetValue(childGroup.defName, out SortedSet<string> parts))
+                        {
+                            parts = new SortedSet<string>(StringComparer.OrdinalIgnoreCase);
+                            parentPartsByChild.Add(childGroup.defName, parts);
+                        }
+                        foreach (string partLabel in ancestorParts)
+                            parts.Add(partLabel);
+                    }
+                }
+            }
+
+            foreach (KeyValuePair<string, SortedSet<string>> entry in parentGroupsByChild)
+            {
+                var details = new List<string>();
+                if (entry.Value.Count > 0)
+                    details.Add("상위 그룹: " + string.Join(", ", entry.Value));
+                if (parentPartsByChild.TryGetValue(entry.Key, out SortedSet<string> parentParts) && parentParts.Count > 0)
+                    details.Add("상위 부위: " + string.Join(", ", parentParts));
+                if (details.Count > 0)
+                    bodyPartGroupHierarchyInfo[entry.Key] = string.Join(" / ", details);
+            }
+        }
+
+        private List<ModGroupedValue> BuildDefValues(IEnumerable<Def> definitions)
+        {
+            var result = new List<ModGroupedValue>();
+            foreach (Def definition in definitions ?? Enumerable.Empty<Def>())
+            {
+                if (definition == null || string.IsNullOrWhiteSpace(definition.defName)) continue;
+                ModGroupedValue item = MakeModGroupedValue(definition, definition.defName);
+                if (definition is BodyPartGroupDef && bodyPartGroupHierarchyInfo.TryGetValue(definition.defName, out string hierarchy))
+                    item.Detail = hierarchy;
+                result.Add(item);
+            }
+            return result;
+        }
+
         private void DrawStringList(
             string label,
             List<string> selected,
-            IEnumerable<string> availableValues,
+            IEnumerable<ModGroupedValue> availableValues,
             ref string search,
             float width,
             ref float y)
         {
             var selectedSet = new HashSet<string>(selected ?? new List<string>(), StringComparer.Ordinal);
-            List<string> values = (availableValues ?? Enumerable.Empty<string>())
-                .Where(value => !string.IsNullOrWhiteSpace(value))
-                .Concat(selectedSet)
-                .Distinct(StringComparer.Ordinal)
-                .OrderBy(value => value, StringComparer.OrdinalIgnoreCase)
+            List<ModGroupedValue> values = (availableValues ?? Enumerable.Empty<ModGroupedValue>())
+                .Where(item => item != null && !string.IsNullOrWhiteSpace(item.Value))
+                .GroupBy(item => item.ModKey + "\\0" + item.Value, StringComparer.Ordinal)
+                .Select(group => group.First())
                 .ToList();
 
+            var availableNames = new HashSet<string>(values.Select(item => item.Value), StringComparer.Ordinal);
+            foreach (string savedValue in selectedSet)
+            {
+                if (!availableNames.Contains(savedValue))
+                {
+                    values.Add(new ModGroupedValue
+                    {
+                        ModKey = SavedOnlyGroupKey,
+                        ModLabel = "저장된 항목 (출처 확인 불가)",
+                        PackageId = string.Empty,
+                        Value = savedValue
+                    });
+                }
+            }
+
             Rect headingRect = new Rect(0f, y, width - 154f, 22f);
-            Widgets.Label(headingRect, label + " (" + selected.Count + " / " + values.Count + ")");
+            Widgets.Label(headingRect, label + " (" + selectedSet.Count + " / " + values.Select(item => item.Value).Distinct(StringComparer.Ordinal).Count() + ")");
             TooltipHandler.TipRegion(headingRect, label == "Trade Tags"
                 ? "장비 ThingDef의 거래 태그입니다. Replace를 끄면 원본 태그에 선택한 태그를 추가합니다."
                 : "의류 ThingDef의 Apparel 태그입니다. Replace를 켜면 선택 목록으로 교체합니다.");
-            string searchText = search ?? string.Empty;
 
+            string buttonSearchText = search ?? string.Empty;
             Rect selectAllRect = new Rect(width - 150f, y, 73f, 22f);
             if (Widgets.ButtonText(selectAllRect, "전체 선택"))
             {
-                foreach (string value in values)
-                    if (string.IsNullOrWhiteSpace(searchText)
-                        || value.IndexOf(searchText, StringComparison.OrdinalIgnoreCase) >= 0)
-                        selectedSet.Add(value);
+                foreach (string value in values.Where(item => MatchesModGroupedValue(item, buttonSearchText))
+                    .Select(item => item.Value).Distinct(StringComparer.Ordinal))
+                    selectedSet.Add(value);
             }
-            TooltipHandler.TipRegion(selectAllRect,
-                "현재 검색 결과에 표시되는 태그를 모두 선택합니다. 검색어가 비어 있으면 전체 태그를 선택합니다.");
+            TooltipHandler.TipRegion(selectAllRect, "현재 검색 결과에 해당하는 모든 태그를 선택합니다. 같은 태그가 여러 모드에 있어도 선택은 함께 적용됩니다.");
 
             Rect deselectRect = new Rect(width - 73f, y, 73f, 22f);
             if (Widgets.ButtonText(deselectRect, "선택 해제"))
             {
-                foreach (string value in values)
-                    if (string.IsNullOrWhiteSpace(searchText)
-                        || value.IndexOf(searchText, StringComparison.OrdinalIgnoreCase) >= 0)
-                        selectedSet.Remove(value);
+                foreach (string value in values.Where(item => MatchesModGroupedValue(item, buttonSearchText))
+                    .Select(item => item.Value).Distinct(StringComparer.Ordinal))
+                    selectedSet.Remove(value);
             }
-            TooltipHandler.TipRegion(deselectRect, "현재 검색 결과의 선택만 해제합니다. 검색 결과 밖의 선택은 유지됩니다.");
+            TooltipHandler.TipRegion(deselectRect, "현재 검색 결과에 해당하는 태그의 선택을 해제합니다. 검색 결과 밖의 선택은 유지됩니다.");
             y += 23f;
 
             Rect searchRect = new Rect(0f, y, width, 23f);
             search = Widgets.TextField(searchRect, search ?? "");
-            TooltipHandler.TipRegion(searchRect, "전체 선택과 선택 해제는 현재 검색 결과에만 적용됩니다.");
+            TooltipHandler.TipRegion(searchRect, "태그 이름, 출처 모드 이름 또는 PackageId를 검색합니다.");
             y += 25f;
 
             string currentSearchText = search ?? string.Empty;
-            foreach (string value in values)
-            {
-                if (!string.IsNullOrWhiteSpace(currentSearchText)
-                    && value.IndexOf(currentSearchText, StringComparison.OrdinalIgnoreCase) < 0)
-                    continue;
+            var visibleGroups = values.Where(item => MatchesModGroupedValue(item, currentSearchText))
+                .GroupBy(item => item.ModKey, StringComparer.Ordinal)
+                .OrderBy(group => group.First().ModLabel, StringComparer.OrdinalIgnoreCase)
+                .ThenBy(group => group.Key, StringComparer.Ordinal)
+                .ToList();
 
-                bool isSelected = selectedSet.Contains(value);
-                Rect tagRect = new Rect(0f, y, width, 22f);
-                Widgets.CheckboxLabeled(tagRect, value, ref isSelected);
-                TooltipHandler.TipRegion(tagRect, "이 태그를 프리셋 선택 목록에 포함할지 지정합니다.");
-                if (isSelected) selectedSet.Add(value);
-                else selectedSet.Remove(value);
-                y += 23f;
+            foreach (var group in visibleGroups)
+            {
+                List<ModGroupedValue> groupItems = group.GroupBy(item => item.Value, StringComparer.Ordinal)
+                    .Select(items => items.First())
+                    .OrderBy(item => item.Value, StringComparer.OrdinalIgnoreCase)
+                    .ToList();
+                int selectedCount = groupItems.Count(item => selectedSet.Contains(item.Value));
+                string collapseKey = label + "|" + group.Key;
+                bool collapsed = collapsedOptionGroups.Contains(collapseKey);
+                string groupLabel = (collapsed ? "▶ " : "▼ ") + group.First().ModLabel
+                    + " (" + groupItems.Count + ")" + (selectedCount > 0 ? " · 선택 " + selectedCount : "");
+                Rect groupRect = new Rect(0f, y, width, 23f);
+                if (Widgets.ButtonText(groupRect, Text.ClampTextWithEllipsis(groupRect, groupLabel)))
+                {
+                    if (collapsed) collapsedOptionGroups.Remove(collapseKey);
+                    else collapsedOptionGroups.Add(collapseKey);
+                }
+                TooltipHandler.TipRegion(groupRect, "출처 모드: " + group.First().ModLabel
+                    + (string.IsNullOrWhiteSpace(group.First().PackageId) ? "" : "\\nPackageId: " + group.First().PackageId)
+                    + "\\n클릭하여 모드 그룹을 접거나 펼칩니다.");
+                y += 24f;
+
+                if (!collapsed)
+                {
+                    foreach (ModGroupedValue item in groupItems)
+                    {
+                        bool isSelected = selectedSet.Contains(item.Value);
+                        Rect itemRect = new Rect(0f, y, width, 22f);
+                        DrawCheckboxWithLabel(itemRect, item.Value, ref isSelected);
+                        TooltipHandler.TipRegion(itemRect, "태그: " + item.Value + "\\n출처 모드: " + item.ModLabel
+                            + (string.IsNullOrWhiteSpace(item.PackageId) ? "" : "\\nPackageId: " + item.PackageId)
+                            + "\\n같은 이름의 태그는 다른 모드 그룹에서도 동일한 선택 상태를 공유합니다.");
+                        if (isSelected) selectedSet.Add(item.Value);
+                        else selectedSet.Remove(item.Value);
+                        y += 23f;
+                    }
+                }
+                y += 3f;
             }
 
             selected.Clear();
-            selected.AddRange(values.Where(selectedSet.Contains));
+            selected.AddRange(selectedSet.OrderBy(value => value, StringComparer.OrdinalIgnoreCase));
             y += 5f;
         }
 
         private void DrawDefList(
             string label,
             List<string> selected,
-            IEnumerable<string> all,
+            IEnumerable<Def> all,
             ref string search,
             float width,
             ref float y)
         {
             var selectedSet = new HashSet<string>(selected ?? new List<string>(), StringComparer.Ordinal);
-            List<string> values = (all ?? Enumerable.Empty<string>())
-                .Where(value => !string.IsNullOrWhiteSpace(value))
-                .Concat(selectedSet)
-                .Distinct(StringComparer.Ordinal)
-                .OrderBy(value => value, StringComparer.OrdinalIgnoreCase)
+            List<ModGroupedValue> values = BuildDefValues(all)
+                .GroupBy(item => item.ModKey + "\\0" + item.Value, StringComparer.Ordinal)
+                .Select(group => group.First())
                 .ToList();
 
-            Rect defHeadingRect = new Rect(0f, y, width, 22f);
-            Widgets.Label(defHeadingRect, label + " (" + selected.Count + " / " + values.Count + ")");
-            TooltipHandler.TipRegion(defHeadingRect, label == "BodyPartGroupDef"
-                ? "의류가 가리는 신체 부위 그룹입니다. 등록된 Def를 검색해 여러 개 선택할 수 있습니다."
-                : "의류가 속할 Apparel Layer입니다. 등록된 Def를 검색해 여러 개 선택할 수 있으며 수동 DefName도 유지됩니다.");
+            var availableNames = new HashSet<string>(values.Select(item => item.Value), StringComparer.Ordinal);
+            foreach (string savedValue in selectedSet)
+            {
+                if (!availableNames.Contains(savedValue))
+                {
+                    values.Add(new ModGroupedValue
+                    {
+                        ModKey = SavedOnlyGroupKey,
+                        ModLabel = "저장된 항목 (현재 Def 없음)",
+                        PackageId = string.Empty,
+                        Value = savedValue
+                    });
+                }
+            }
+
+            Rect headingRect = new Rect(0f, y, width - 154f, 22f);
+            Widgets.Label(headingRect, label + " (" + selectedSet.Count + " / " + values.Select(item => item.Value).Distinct(StringComparer.Ordinal).Count() + ")");
+            TooltipHandler.TipRegion(headingRect, label == "BodyPartGroupDef"
+                ? "의류가 가리는 신체 부위 그룹입니다. 출처 모드별로 묶인 Def를 검색해 여러 개 선택할 수 있습니다."
+                : "의류가 속할 Apparel Layer입니다. 출처 모드별 Def 목록에서 선택하거나 수동 DefName을 유지할 수 있습니다.");
+
+            string buttonSearchText = search ?? string.Empty;
+            Rect selectAllRect = new Rect(width - 150f, y, 73f, 22f);
+            if (Widgets.ButtonText(selectAllRect, "전체 선택"))
+            {
+                foreach (string name in values.Where(item => MatchesModGroupedValue(item, buttonSearchText))
+                    .Select(item => item.Value).Distinct(StringComparer.Ordinal))
+                    selectedSet.Add(name);
+            }
+            TooltipHandler.TipRegion(selectAllRect, "현재 검색 결과의 모든 Def를 선택합니다.");
+
+            Rect deselectRect = new Rect(width - 73f, y, 73f, 22f);
+            if (Widgets.ButtonText(deselectRect, "선택 해제"))
+            {
+                foreach (string name in values.Where(item => MatchesModGroupedValue(item, buttonSearchText))
+                    .Select(item => item.Value).Distinct(StringComparer.Ordinal))
+                    selectedSet.Remove(name);
+            }
+            TooltipHandler.TipRegion(deselectRect, "현재 검색 결과의 Def만 선택 해제합니다. 검색 결과 밖의 선택은 유지됩니다.");
             y += 23f;
-            Rect defSearchRect = new Rect(0f, y, width, 23f);
-            search = Widgets.TextField(defSearchRect, search ?? "");
-            TooltipHandler.TipRegion(defSearchRect, "DefName을 검색합니다. 기존 선택은 유지됩니다.");
+
+            Rect searchRect = new Rect(0f, y, width, 23f);
+            search = Widgets.TextField(searchRect, search ?? "");
+            TooltipHandler.TipRegion(searchRect, "DefName, 출처 모드 이름 또는 PackageId를 검색합니다. 기존 선택은 유지됩니다.");
             y += 25f;
 
-            string searchText = search ?? string.Empty;
-            foreach (string name in values)
-            {
-                if (!string.IsNullOrWhiteSpace(searchText)
-                    && name.IndexOf(searchText, StringComparison.OrdinalIgnoreCase) < 0)
-                    continue;
+            string currentSearchText = search ?? string.Empty;
+            var visibleGroups = values.Where(item => MatchesModGroupedValue(item, currentSearchText))
+                .GroupBy(item => item.ModKey, StringComparer.Ordinal)
+                .OrderBy(group => group.First().ModLabel, StringComparer.OrdinalIgnoreCase)
+                .ThenBy(group => group.Key, StringComparer.Ordinal)
+                .ToList();
 
-                bool isSelected = selectedSet.Contains(name);
-                Rect defItemRect = new Rect(0f, y, width, 22f);
-                Widgets.CheckboxLabeled(defItemRect, name, ref isSelected);
-                TooltipHandler.TipRegion(defItemRect, "이 Def를 프리셋 선택 목록에 포함할지 지정합니다.");
-                if (isSelected) selectedSet.Add(name);
-                else selectedSet.Remove(name);
-                y += 23f;
+            foreach (var group in visibleGroups)
+            {
+                List<ModGroupedValue> groupItems = group.GroupBy(item => item.Value, StringComparer.Ordinal)
+                    .Select(items => items.First())
+                    .OrderBy(item => item.Value, StringComparer.OrdinalIgnoreCase)
+                    .ToList();
+                int selectedCount = groupItems.Count(item => selectedSet.Contains(item.Value));
+                string collapseKey = label + "|" + group.Key;
+                bool collapsed = collapsedOptionGroups.Contains(collapseKey);
+                string groupLabel = (collapsed ? "▶ " : "▼ ") + group.First().ModLabel
+                    + " (" + groupItems.Count + ")" + (selectedCount > 0 ? " · 선택 " + selectedCount : "");
+                Rect groupRect = new Rect(0f, y, width, 23f);
+                if (Widgets.ButtonText(groupRect, Text.ClampTextWithEllipsis(groupRect, groupLabel)))
+                {
+                    if (collapsed) collapsedOptionGroups.Remove(collapseKey);
+                    else collapsedOptionGroups.Add(collapseKey);
+                }
+                TooltipHandler.TipRegion(groupRect, "출처 모드: " + group.First().ModLabel
+                    + (string.IsNullOrWhiteSpace(group.First().PackageId) ? "" : "\\nPackageId: " + group.First().PackageId)
+                    + "\\n클릭하여 모드 그룹을 접거나 펼칩니다.");
+                y += 24f;
+
+                if (!collapsed)
+                {
+                    foreach (ModGroupedValue item in groupItems)
+                    {
+                        bool isSelected = selectedSet.Contains(item.Value);
+                        Rect itemRect = new Rect(0f, y, width, 22f);
+                        string displayLabel = item.Value;
+                        if (!string.IsNullOrWhiteSpace(item.Detail))
+                            displayLabel += "  (" + item.Detail + ")";
+                        DrawCheckboxWithLabel(itemRect, displayLabel, ref isSelected);
+
+                        string tooltip = "DefName: " + item.Value + "\\n출처 모드: " + item.ModLabel
+                            + (string.IsNullOrWhiteSpace(item.PackageId) ? "" : "\\nPackageId: " + item.PackageId);
+                        if (!string.IsNullOrWhiteSpace(item.Detail))
+                            tooltip += "\\n" + item.Detail
+                                + "\\n상위 정보는 설치된 종족의 BodyDef에서 해당 그룹이 적용된 부위와 부모 부위의 관계를 기준으로 수집했습니다. 종족별 신체 구조에 따라 다를 수 있습니다.";
+                        TooltipHandler.TipRegion(itemRect, tooltip);
+
+                        if (isSelected) selectedSet.Add(item.Value);
+                        else selectedSet.Remove(item.Value);
+                        y += 23f;
+                    }
+                }
+                y += 3f;
             }
 
             selected.Clear();
-            selected.AddRange(values.Where(selectedSet.Contains));
+            selected.AddRange(selectedSet.OrderBy(value => value, StringComparer.OrdinalIgnoreCase));
             y += 5f;
         }
 
@@ -891,7 +1169,7 @@ namespace Lilly.EquipmentDefPresetCreator.UI
             string label, ref bool enabled, ref float value, float width, ref float y, string tooltip)
         {
             Rect rowRect = new Rect(0f, y, width, 23f);
-            Widgets.CheckboxLabeled(new Rect(0f, y, width * 0.58f, 23f), label, ref enabled);
+            DrawCheckboxWithLabel(new Rect(0f, y, width * 0.58f, 23f), label, ref enabled);
             Rect valueRect = new Rect(width * 0.61f, y, width * 0.37f, 23f);
             string input = Widgets.TextField(valueRect, value.ToString("0.###", CultureInfo.InvariantCulture));
             if (float.TryParse(input, NumberStyles.Float, CultureInfo.InvariantCulture, out float parsed)
@@ -904,7 +1182,7 @@ namespace Lilly.EquipmentDefPresetCreator.UI
             string label, ref bool enabled, ref int value, float width, ref float y, string tooltip)
         {
             Rect rowRect = new Rect(0f, y, width, 23f);
-            Widgets.CheckboxLabeled(new Rect(0f, y, width * 0.58f, 23f), label, ref enabled);
+            DrawCheckboxWithLabel(new Rect(0f, y, width * 0.58f, 23f), label, ref enabled);
             Rect valueRect = new Rect(width * 0.61f, y, width * 0.37f, 23f);
             string input = Widgets.TextField(valueRect, value.ToString(CultureInfo.InvariantCulture));
             if (int.TryParse(input, NumberStyles.Integer, CultureInfo.InvariantCulture, out int parsed))

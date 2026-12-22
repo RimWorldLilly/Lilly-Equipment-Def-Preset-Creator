@@ -21,7 +21,7 @@
 - 하나의 프리셋을 여러 원본 장비에 재사용한다.
 - 하나의 원본 장비에 서로 다른 프리셋을 적용할 수 있다.
 - Options > Mod Settings의 모드 옵션 기본 화면에 `프리셋 관리`와 `복제 작업` 진입 버튼을 각각 배치한다. 각 버튼은 `EquipmentDefCreatorWindow`를 해당 화면으로 바로 연다. 전체 화면 작업 창 내부에는 탭 전환 버튼을 두지 않는다.
-- 복제 작업 창은 선택한 원본 장비를 복제 대기 목록에 추가하는 역할만 한다. 대기 목록 표시·항목 제거·복제 설정 저장은 ModSettings 기본 화면에 둔다. 선택 원본 목록은 이전 Apparel Stat Cloner와 같은 64×64 아이콘 타일을 사용한다. `ThingDef.uiIcon`을 `Widgets.DrawTextureFitted`로 표시하고, 툴팁에 Label·DefName·출처 모드·PackageId를 제공한다.
+- 복제 작업 창은 선택한 원본 장비를 복제 대기 목록에 추가하는 역할만 한다. 대기 목록 표시·항목 제거·복제 설정 저장은 ModSettings 기본 화면에 둔다. 원본 장비 목록은 출처 모드별 접이식 그룹으로 묶고, 그룹 안에서는 이전 Apparel Stat Cloner와 같은 64×64 아이콘 타일을 사용한다. `ThingDef.uiIcon`을 `Widgets.DrawTextureFitted`로 표시하고, 툴팁에 Label·DefName·출처 모드·PackageId를 제공한다.
 - 프리셋 관리 화면의 중간 `프리셋 목록` 패널 폭은 이전 계산 폭의 절반(23% → 11.5%, 최소 105px)으로 둔다.
 - 프리셋 편집 화면의 적용 장비 유형 라디오(전체 장비/의류/무기)는 프리셋 이름 입력란보다 위에 표시한다.
 - 최초 개발 범위는 의류와 무기 등 장비류에 한정한다.
@@ -55,8 +55,10 @@
 - Stat Bases는 `ThingDef.statBases`, Stat Offsets는 `ThingDef.equippedStatOffsets`에 적용한다.
 - `+ StatDef` 선택창은 StatDef를 `StatCategoryDef`별로 그룹화한 카탈로그로 표시한다. 카테고리를 선택하면 해당 분류의 스탯 목록을 열며, 이미 해당 프리셋 목록에 추가된 StatDef는 선택 항목에서 제외한다. 태그와 Def 목록 편집은 자유 입력 대신 검색 가능한 체크박스 다중 선택 UI를 사용한다.
 - Stat Factors는 `EquipmentStatFactorsExtension`에 저장하고 Harmony postfix에서 착용 의류 및 주 무기에 적용한다.
-- Trade Tags는 현재 게임의 ThingDef.tradeTags에서 수집한 고유 태그를 검색·체크박스 다중 선택한다. 선택된 목록은 Replace 옵션에 따라 전체 교체된다. 기존 저장값은 현재 Def에서 수집되지 않더라도 선택 목록에 유지한다.
-- Apparel Tags는 ThingDef.apparel.tags에서 수집한 고유 태그를 검색·체크박스 다중 선택한다. BodyPartGroupDef는 등록된 Def 목록을 검색·체크박스로 다중 선택한다. ApparelLayerDef는 동일한 검색·체크박스 선택을 지원하며, 별도의 DefName 직접 입력도 허용한다. 수동 입력 값은 문자열로 저장하고 생성 시 `DefDatabase<ApparelLayerDef>.GetNamedSilentFail`로 해석한다. 등록되지 않은 이름은 null 필터링으로 적용 대상에서 제외한다. 필터 검색은 선택 상태를 지우지 않으며, 기존 저장값은 후보 목록에 합쳐 유지한다. 각 대응 Replace 옵션이 켜진 경우 선택 목록 전체로 교체한다.
+- Trade Tags와 Apparel Tags는 해당 값을 선언한 ThingDef의 출처 모드별로 그룹화한다. 같은 태그가 여러 모드에 선언되어 있으면 각 그룹에 보이지만 체크 상태는 공유한다.
+- BodyPartGroupDef와 ApparelLayerDef도 Def의 출처 모드별 접이식 그룹으로 표시한다. 태그·Def 목록에는 검색 결과 기준 전체 선택과 선택 해제를 제공한다. 저장된 미등록 값은 별도 그룹에 보존한다.
+- BodyPartGroupDef 자체에는 고정 부모/자식 목록이 없다. UI는 설치된 종족의 `race.body.AllParts`에서 해당 그룹이 적용된 `BodyPartRecord`를 찾고, 각 record의 `parent` 체인에 있는 상위 부위와 상위 record의 그룹을 집계한다. 확인되는 경우 항목 옆에 `상위 그룹` 및 `상위 부위`를 표시하고, 종족별 차이가 있을 수 있음을 툴팁에 명시한다.
+- 태그·Def 목록의 각 항목 체크박스는 왼쪽, 이름은 오른쪽에 둔다. 적용 장비 유형 라디오도 표시 왼쪽·이름 오른쪽의 공통 UI 함수를 사용한다. ApparelLayerDef는 별도의 DefName 직접 입력도 허용한다. 등록되지 않은 이름은 생성 시 null 필터링으로 적용 대상에서 제외한다. 검색은 기존 선택을 지우지 않으며, 각 대응 Replace 옵션이 켜진 경우 선택 목록 전체로 교체한다.
 - 무기 Tool 수치는 복사된 모든 Tool에 적용한다.
 - 원거리 Verb 수치는 `VerbProperties.IsMeleeAttack == false`인 복사본에 적용한다.
 - 생성 DefName은 프리셋 접두사 + 원본 defName이다. ASCII 영문자, 숫자, 밑줄 외 문자를 제거한다.
@@ -67,7 +69,9 @@
 - 고유 shortHash를 지정하고 `DefDatabase<ThingDef>.InitializeShortHashDictionary()`를 갱신한다.
 - 생성된 장비의 implied recipe는 `RecipeDefGenerator.ImpliedRecipeDefs()`와 `DefGenerator.AddImpliedDef<RecipeDef>`를 사용한다.
 
-- `Source/UI/EquipmentDefCreatorWindow.cs`의 `DrawStringList`/`DrawDefList`는 `ref string search`로 전달된 검색어를 LINQ 람다에서 직접 캡처하지 않는다. UI TextField 적용 후 지역 변수 `searchText`로 복사한 다음 일반 반복문에서 필터링한다. C# CS1628(ref/out/in 매개변수의 람다 캡처 제한)을 피하기 위한 규칙이다.
+- `Source/UI/EquipmentDefCreatorWindow.cs`의 `DrawStringList`/`DrawDefList`는 `ref string search`로 전달된 검색어를 LINQ 람다에서 직접 캡처하지 않는다. UI TextField 적용 후 지역 변수로 복사한 다음 일반 반복문에서 필터링한다. C# CS1628(ref/out/in 매개변수의 람다 캡처 제한)을 피하기 위한 규칙이다.
+- 체크박스·라디오 버튼은 `DrawCheckboxWithLabel`/`DrawRadioButtonWithLabel`을 사용해 표시를 왼쪽, 이름을 오른쪽에 배치한다. 목록 항목은 기본 `Widgets.CheckboxLabeled`/`Widgets.RadioButtonLabeled`를 사용하지 않는다.
+- `ModGroupedValue`로 태그와 Def의 출처 모드를 유지하고, `collapsedOptionGroups`로 각 목록의 모드 그룹 접기 상태를 개별 관리한다. BodyPartGroupDef는 `BodyDef.AllParts`의 `BodyPartRecord.parent` 체인을 분석해 상위 그룹과 상위 부위를 함께 표시한다.
 
 ## 알려진 제한
 
