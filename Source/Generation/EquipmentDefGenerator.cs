@@ -22,6 +22,10 @@ namespace Lilly.EquipmentDefPresetCreator.Generation
             typeof(ThingDef).GetField("allRecipesCached",
                 BindingFlags.Instance | BindingFlags.NonPublic);
 
+        // RimWorld 1.7 exposes ThingDef.Verbs as a getter, while the backing list is private.
+        private static readonly FieldInfo ThingDefVerbsField =
+            typeof(ThingDef).GetField("verbs", BindingFlags.Instance | BindingFlags.NonPublic);
+
         public static void Generate(EquipmentDefPresetSettings settings, ModContentPack content)
         {
             if (settings == null || content == null)
@@ -151,7 +155,7 @@ namespace Lilly.EquipmentDefPresetCreator.Generation
                 ? new List<DefModExtension>() : new List<DefModExtension>(source.modExtensions);
             clone.recipeMaker = CloneRecipeMaker(source.recipeMaker);
             clone.tools = CloneTools(source.tools);
-            clone.verbs = CloneVerbs(source.verbs);
+            CloneVerbProperties(source, clone);
 
             if (source.apparel != null)
             {
@@ -218,6 +222,17 @@ namespace Lilly.EquipmentDefPresetCreator.Generation
                 result.Add(copy);
             }
             return result;
+        }
+
+        private static void CloneVerbProperties(ThingDef source, ThingDef clone)
+        {
+            if (ThingDefVerbsField == null)
+                throw new MissingFieldException(typeof(ThingDef).FullName, "verbs");
+
+            List<VerbProperties> sourceVerbs =
+                ThingDefVerbsField.GetValue(source) as List<VerbProperties>;
+            ThingDefVerbsField.SetValue(clone,
+                sourceVerbs == null ? null : CloneVerbs(sourceVerbs));
         }
 
         private static List<VerbProperties> CloneVerbs(List<VerbProperties> source)
@@ -363,19 +378,17 @@ namespace Lilly.EquipmentDefPresetCreator.Generation
                 }
             }
 
-            if (clone.verbs != null)
+            // ThingDef.Verbs is the public RimWorld 1.7 accessor.
+            foreach (VerbProperties verb in clone.Verbs.Where(x => x != null && !x.IsMeleeAttack))
             {
-                foreach (VerbProperties verb in clone.verbs.Where(x => x != null && !x.IsMeleeAttack))
-                {
-                    if (preset.OverrideRangedRange)
-                        verb.range = Math.Max(0f, preset.RangedRange);
-                    if (preset.OverrideBurstShotCount)
-                        verb.burstShotCount = Math.Max(1, preset.BurstShotCount);
-                    if (preset.OverrideRangedWarmup)
-                        verb.warmupTime = Math.Max(0f, preset.RangedWarmup);
-                    if (preset.OverrideRangedCooldown)
-                        verb.defaultCooldownTime = Math.Max(0f, preset.RangedCooldown);
-                }
+                if (preset.OverrideRangedRange)
+                    verb.range = Math.Max(0f, preset.RangedRange);
+                if (preset.OverrideBurstShotCount)
+                    verb.burstShotCount = Math.Max(1, preset.BurstShotCount);
+                if (preset.OverrideRangedWarmup)
+                    verb.warmupTime = Math.Max(0f, preset.RangedWarmup);
+                if (preset.OverrideRangedCooldown)
+                    verb.defaultCooldownTime = Math.Max(0f, preset.RangedCooldown);
             }
         }
 

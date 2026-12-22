@@ -1,3 +1,6 @@
+v1.0.3
+- [수정] RimWorld 1.7 ThingDef.Verbs API에 맞게 무기 Verb 복제 및 오버라이드 경로 수정
+
 v1.0.2
 - [수정] EquipmentStatFactorsExtension에 RimWorld 네임스페이스 참조를 추가해 StatModifier 형식 오류 수정
 
