@@ -1,3 +1,6 @@
+v1.0.2
+- [수정] EquipmentStatFactorsExtension에 RimWorld 네임스페이스 참조를 추가해 StatModifier 형식 오류 수정
+
 v1.0.1
 - [추가] 의류·무기 장비 Def 프리셋 제작기 신규 프로젝트 생성
 - [추가] 사용자 분류/독립 프리셋 및 원본 장비 연결 UI
