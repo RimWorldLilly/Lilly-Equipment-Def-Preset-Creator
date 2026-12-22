@@ -35,6 +35,10 @@ One source equipment Def can be linked to multiple presets. Use different DefNam
 - The preset editor is split into top tabs: `General / Stats / ThingCategory / Trade Tags / Crafting Materials / Crafting Options / Recipe Worktables / Apparel Tags / Body Parts / Apparel Layers / Weapon / Clone Targets`. ThingCategory and Trade Tags have separate tabs; Crafting is split into Crafting Materials and Crafting Options, and source equipment selection is a tab on the active preset. The selected tab uses a brighter blue background, a stronger outline, and lighter text without changing font size; inactive tabs have separate dark button surfaces, while hover has its own highlight. The Weapon tab is hidden for Apparel-only presets, and the Apparel tab is hidden for Weapon-only presets. Each tab keeps its own scroll position and has tab-specific Copy / Paste / Save / Load controls. Named templates are separated by tab type. Previously saved source-equipment lists are migrated into the Clone Targets tab templates. Old Apparel tab templates also migrate BodyPartGroupDef and ApparelLayerDef settings into their new tab types, and old Crafting Options templates migrate recipe-worktable settings. Preset Save and Delete actions are in a dedicated footer away from the tab strip.
 - The separate `Categories` panel is removed. Categories are collapsible headers inside one combined `Categories and Presets` list, with each preset directly below its category. Search spans all categories; category creation, rename, and deletion remain available.
 
+## Full settings backup
+
+The main Mod Options page can save all mod settings to a named XML backup and restore a selected backup. A backup includes categories, presets, source-equipment targets, tab templates, and named list templates. Files are stored under `Config/LillyEquipmentDefPresetCreator/`. Loading a backup replaces the current settings and writes them to the normal Mod Settings file. Generated equipment and recipes are rebuilt after restarting the game.
+
 ## Common settings
 
 - DefName prefix, label suffix, custom description
