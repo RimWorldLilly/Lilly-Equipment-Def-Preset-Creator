@@ -258,8 +258,8 @@ namespace Lilly.EquipmentDefPresetCreator.Generation
             var clone = (GraphicData)MemberwiseCloneMethod.Invoke(source, null);
             cache[source] = clone;
 
-            if (GraphicDataCachedGraphic != null)
-                GraphicDataCachedGraphic.SetValue(clone, null);
+            // Graphic instances are immutable shared render resources. Keep the source cache
+            // instead of forcing a second texture/mask lookup for an otherwise identical Def.
 
             clone.shaderParameters = CloneMemberwiseList(source.shaderParameters);
             clone.attachPoints = CloneMemberwiseList(source.attachPoints);
@@ -306,38 +306,41 @@ namespace Lilly.EquipmentDefPresetCreator.Generation
             if (source == null || clone == null)
                 return;
 
+            // ContentFinderRequester is diagnostic context in RimWorld 1.7; it does not pin
+            // ContentFinder to that mod's asset holder. Re-loading the same relative path here
+            // can therefore pick a different mod's texture/mask. Reuse the already-resolved
+            // source Graphic and icon caches; these render resources are safe to share.
             Def previousRequester = ContentFinderRequester.requester;
             ContentFinderRequester.requester = source;
             try
             {
-                if (clone.graphicData != null)
+                if (source.graphicData != null)
                 {
-                    // Resolve relative texture paths while the source mod is the requester.
-                    clone.graphic = clone.graphicData.Graphic;
-                    InitializeAttachedGraphicCaches(clone.graphicData);
+                    Graphic sourceGraphic = source.graphicData.Graphic;
+                    clone.graphic = sourceGraphic;
+                    if (clone.graphicData != null)
+                    {
+                        GraphicDataCachedGraphic?.SetValue(clone.graphicData, sourceGraphic);
+                        ShareAttachedGraphicCaches(source.graphicData, clone.graphicData,
+                            new HashSet<GraphicData>());
+                    }
                 }
                 else
                 {
                     clone.graphic = source.graphic;
                 }
 
-                if (!clone.uiIconPath.NullOrEmpty())
+                if ((source.uiIcon == null || source.uiIcon == BaseContent.BadTex)
+                    && BuildableDefResolveIconMethod != null)
                 {
-                    clone.uiIcon = ContentFinder<Texture2D>.Get(clone.uiIconPath, true);
-                    clone.uiIconMaterial = null;
-                }
-                else if (BuildableDefResolveIconMethod != null)
-                {
-                    // Rebuild this Def's icon from its resolved graphic rather than depending
-                    // on the source Def's per-Def UI icon cache.
-                    BuildableDefResolveIconMethod.Invoke(clone, null);
-                }
-                else
-                {
-                    clone.uiIcon = source.uiIcon;
-                    clone.uiIconMaterial = source.uiIconMaterial;
+                    BuildableDefResolveIconMethod.Invoke(source, null);
                 }
 
+                clone.uiIcon = source.uiIcon;
+                clone.uiIconMaterial = source.uiIconMaterial;
+                clone.uiIconColor = source.uiIconColor;
+                clone.uiIconColorTwo = source.uiIconColorTwo;
+                clone.uiIconAngle = source.uiIconAngle;
                 clone.stuffUiIcons = source.stuffUiIcons == null
                     ? null
                     : new Dictionary<StuffAppearanceDef, Texture2D>(source.stuffUiIcons);
@@ -349,7 +352,7 @@ namespace Lilly.EquipmentDefPresetCreator.Generation
 
             if (clone.graphic == null || clone.graphic == BaseContent.BadGraphic)
             {
-                Log.Warning("[Lilly Equipment Def Preset Creator] 복제 그래픽을 초기화하지 못해 원본 그래픽 캐시를 사용합니다: "
+                Log.Warning("[Lilly Equipment Def Preset Creator] 원본 그래픽 캐시가 유효하지 않습니다: "
                     + source.defName);
                 clone.graphic = source.graphic;
             }
@@ -357,7 +360,7 @@ namespace Lilly.EquipmentDefPresetCreator.Generation
             if ((clone.uiIcon == null || clone.uiIcon == BaseContent.BadTex)
                 && source.uiIcon != null && source.uiIcon != BaseContent.BadTex)
             {
-                Log.Warning("[Lilly Equipment Def Preset Creator] 복제 UI 아이콘을 초기화하지 못해 원본 아이콘 캐시를 사용합니다: "
+                Log.Warning("[Lilly Equipment Def Preset Creator] 원본 UI 아이콘 캐시를 복제 장비에 연결하지 못했습니다: "
                     + source.defName);
                 clone.uiIcon = source.uiIcon;
                 clone.uiIconMaterial = source.uiIconMaterial;
@@ -367,27 +370,24 @@ namespace Lilly.EquipmentDefPresetCreator.Generation
             }
         }
 
-        private static void InitializeAttachedGraphicCaches(GraphicData graphicData)
-        {
-            var visited = new HashSet<GraphicData>();
-            InitializeAttachedGraphicCaches(graphicData, visited);
-        }
-
-        private static void InitializeAttachedGraphicCaches(
-            GraphicData graphicData,
+        private static void ShareAttachedGraphicCaches(
+            GraphicData source,
+            GraphicData clone,
             HashSet<GraphicData> visited)
         {
-            if (graphicData == null || !visited.Add(graphicData) || graphicData.attachments == null)
+            if (source == null || clone == null || !visited.Add(source))
                 return;
 
-            foreach (GraphicData attachment in graphicData.attachments)
-            {
-                if (attachment == null)
-                    continue;
+            Graphic sourceGraphic = source.Graphic;
+            GraphicDataCachedGraphic?.SetValue(clone, sourceGraphic);
 
-                // Prewarm child graphics in the same source-mod ContentFinder context.
-                _ = attachment.Graphic;
-                InitializeAttachedGraphicCaches(attachment, visited);
+            if (source.attachments == null || clone.attachments == null)
+                return;
+
+            int count = Math.Min(source.attachments.Count, clone.attachments.Count);
+            for (int i = 0; i < count; i++)
+            {
+                ShareAttachedGraphicCaches(source.attachments[i], clone.attachments[i], visited);
             }
         }
 

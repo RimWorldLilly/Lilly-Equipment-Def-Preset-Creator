@@ -41,7 +41,7 @@ The main Mod Options page can save all mod settings to a named XML backup and re
 
 ## Graphic cloning
 
-Generated equipment receives its own cloned GraphicData object. Texture files are not duplicated; the source mod's textures are reused and resolved in the source ThingDef's ContentFinder context so paths are not accidentally looked up under the new mod. Shader, color, size, offset, attachment, shadow, and damage-graphic settings are preserved.
+Generated equipment receives its own cloned GraphicData configuration, but shares the source Def's already-resolved Graphic and mask caches. Re-querying the same relative texture path can select a same-named asset from another active mod, so generation does not reload an identical graphic. Attachment graphics and UI/Stuff icon textures also reuse the source's loaded assets, while shader, color, size, offset, attachment, shadow, and damage-graphic configuration remains independent.
 
 ## Common settings
 
