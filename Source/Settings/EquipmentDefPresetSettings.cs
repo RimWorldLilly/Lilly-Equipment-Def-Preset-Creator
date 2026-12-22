@@ -49,6 +49,43 @@ namespace Lilly.EquipmentDefPresetCreator.Settings
                 || string.IsNullOrWhiteSpace(item.TabType));
             foreach (EquipmentPresetTabPreset item in PresetTabPresets) item.EnsureDefaults();
 
+            // Split legacy Apparel and CraftingOptions templates without discarding existing settings.
+            foreach (EquipmentPresetTabPreset legacy in PresetTabPresets.Where(item => item.TabType == "Apparel").ToList())
+            {
+                if (!PresetTabPresets.Any(item => item.TabType == "BodyParts"
+                    && string.Equals(item.Name, legacy.Name, StringComparison.OrdinalIgnoreCase)))
+                {
+                    var snapshot = new EquipmentDefPreset(legacy.Snapshot.CategoryId, legacy.Snapshot.Name, legacy.Snapshot.Target)
+                    {
+                        ReplaceBodyPartGroups = legacy.Snapshot.ReplaceBodyPartGroups,
+                        BodyPartGroupDefNames = new List<string>(legacy.Snapshot.BodyPartGroupDefNames ?? new List<string>())
+                    };
+                    PresetTabPresets.Add(new EquipmentPresetTabPreset { TabType = "BodyParts", Name = legacy.Name, Snapshot = snapshot });
+                }
+                if (!PresetTabPresets.Any(item => item.TabType == "ApparelLayers"
+                    && string.Equals(item.Name, legacy.Name, StringComparison.OrdinalIgnoreCase)))
+                {
+                    var snapshot = new EquipmentDefPreset(legacy.Snapshot.CategoryId, legacy.Snapshot.Name, legacy.Snapshot.Target)
+                    {
+                        ReplaceApparelLayers = legacy.Snapshot.ReplaceApparelLayers,
+                        ApparelLayerDefNames = new List<string>(legacy.Snapshot.ApparelLayerDefNames ?? new List<string>())
+                    };
+                    PresetTabPresets.Add(new EquipmentPresetTabPreset { TabType = "ApparelLayers", Name = legacy.Name, Snapshot = snapshot });
+                }
+            }
+            foreach (EquipmentPresetTabPreset legacy in PresetTabPresets.Where(item => item.TabType == "CraftingOptions").ToList())
+            {
+                if (PresetTabPresets.Any(item => item.TabType == "RecipeWorktables"
+                    && string.Equals(item.Name, legacy.Name, StringComparison.OrdinalIgnoreCase))) continue;
+                var snapshot = new EquipmentDefPreset(legacy.Snapshot.CategoryId, legacy.Snapshot.Name, legacy.Snapshot.Target)
+                {
+                    RecipeUserMode = legacy.Snapshot.RecipeUserMode,
+                    RecipeUserDefNames = new List<string>(legacy.Snapshot.RecipeUserDefNames ?? new List<string>()),
+                    DedicatedEquipmentWorkTableDefaultInitialized = legacy.Snapshot.DedicatedEquipmentWorkTableDefaultInitialized
+                };
+                PresetTabPresets.Add(new EquipmentPresetTabPreset { TabType = "RecipeWorktables", Name = legacy.Name, Snapshot = snapshot });
+            }
+
             Categories.RemoveAll(x => x == null);
             Presets.RemoveAll(x => x == null);
             CloneBindings.RemoveAll(x => x == null || string.IsNullOrWhiteSpace(x.PresetId)
