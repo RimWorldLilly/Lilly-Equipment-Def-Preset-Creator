@@ -26,6 +26,8 @@ namespace Lilly.EquipmentDefPresetCreator.Generation
         private static readonly FieldInfo ThingDefVerbsField =
             typeof(ThingDef).GetField("verbs", BindingFlags.Instance | BindingFlags.NonPublic);
 
+        private static readonly FieldInfo RecipePremultipliedSmallIngredients =
+            typeof(RecipeDef).GetField("premultipliedSmallIngredients", BindingFlags.Instance | BindingFlags.NonPublic);
         private static readonly FieldInfo RecipeDefWorkerCache =
             typeof(RecipeDef).GetField("workerInt", BindingFlags.Instance | BindingFlags.NonPublic);
         private static readonly FieldInfo RecipeDefWorkerCounterCache =
