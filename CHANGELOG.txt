@@ -1,3 +1,6 @@
+v1.13.81
+- [빌드] GitHub Actions에서 컴파일한 DLL을 Assemblies 폴더에 커밋
+
 v1.13.0
 - [수정] GraphicData 복제 시 원본의 cachedGraphic을 제거하지 않고 로드된 Graphic·마스크 캐시 재사용
 - [수정] 복제 장비의 그래픽을 새로 로드하다 다른 모드의 동명 텍스처/마스크가 선택되는 색상 오염 방지
