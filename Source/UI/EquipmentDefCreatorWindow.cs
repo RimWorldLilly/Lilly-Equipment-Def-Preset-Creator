@@ -789,11 +789,11 @@ namespace Lilly.EquipmentDefPresetCreator.UI
             TooltipHandler.TipRegion(searchRect, "전체 선택과 선택 해제는 현재 검색 결과에만 적용됩니다.");
             y += 25f;
 
-            string searchText = search ?? string.Empty;
+            string currentSearchText = search ?? string.Empty;
             foreach (string value in values)
             {
-                if (!string.IsNullOrWhiteSpace(searchText)
-                    && value.IndexOf(searchText, StringComparison.OrdinalIgnoreCase) < 0)
+                if (!string.IsNullOrWhiteSpace(currentSearchText)
+                    && value.IndexOf(currentSearchText, StringComparison.OrdinalIgnoreCase) < 0)
                     continue;
 
                 bool isSelected = selectedSet.Contains(value);
