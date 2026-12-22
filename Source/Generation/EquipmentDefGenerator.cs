@@ -36,60 +36,64 @@ namespace Lilly.EquipmentDefPresetCreator.Generation
                 DefDatabase<ThingDef>.AllDefsListForReading.Select(x => x.shortHash));
             var generatedDefs = new List<ThingDef>();
 
-            foreach (EquipmentCloneBinding binding in settings.CloneBindings.Where(x => x.Enabled))
+            foreach (EquipmentDefPreset preset in settings.Presets.Where(item => item != null))
             {
-                EquipmentDefPreset preset = settings.GetPreset(binding.PresetId);
-                ThingDef source = DefDatabase<ThingDef>.GetNamedSilentFail(binding.SourceDefName);
-
-                if (preset == null || source == null || !IsSupportedEquipment(source, preset.Target))
+                foreach (string sourceDefName in (preset.SelectedSourceDefNames ?? new List<string>())
+                    .Where(name => !string.IsNullOrWhiteSpace(name))
+                    .Distinct(StringComparer.Ordinal))
                 {
-                    Log.Warning("[Lilly Equipment Def Preset Creator] 프리셋 또는 원본 장비가 없거나 유형이 맞지 않습니다: "
-                        + binding.SourceDefName);
-                    continue;
-                }
+                    ThingDef source = DefDatabase<ThingDef>.GetNamedSilentFail(sourceDefName);
 
-                string cloneName = BuildDefName(preset, source);
-                if (DefDatabase<ThingDef>.GetNamedSilentFail(cloneName) != null)
-                {
-                    Log.Warning("[Lilly Equipment Def Preset Creator] DefName 충돌로 건너뜁니다: " + cloneName);
-                    continue;
-                }
+                    if (source == null || !IsSupportedEquipment(source, preset.Target))
+                    {
+                        Log.Warning("[Lilly Equipment Def Preset Creator] 원본 장비가 없거나 프리셋 유형과 맞지 않습니다: "
+                            + sourceDefName + " / " + preset.Name);
+                        continue;
+                    }
 
-                try
-                {
-                    ThingDef clone = CloneThingDef(source);
-                    clone.defName = cloneName;
-                    clone.label = (source.label.NullOrEmpty() ? source.defName : source.label)
-                        + (preset.LabelSuffix ?? "");
-                    clone.description = preset.OverrideDescription
-                        ? (preset.CustomDescription ?? "")
-                        : source.description;
-                    clone.modContentPack = content;
-                    clone.generated = true;
-                    clone.shortHash = 0;
-                    clone.index = ushort.MaxValue;
-                    clone.ClearCachedData();
-                    clone.ResolveDefNameHash();
+                    string cloneName = BuildDefName(preset, source);
+                    if (DefDatabase<ThingDef>.GetNamedSilentFail(cloneName) != null)
+                    {
+                        Log.Warning("[Lilly Equipment Def Preset Creator] DefName 충돌로 건너뜁니다: " + cloneName);
+                        continue;
+                    }
 
-                    ApplyCommonSettings(clone, preset);
-                    if (clone.IsApparel)
-                        ApplyApparelSettings(clone, preset);
-                    if (clone.IsWeapon)
-                        ApplyWeaponSettings(clone, preset);
-                    ApplyPresetCategoryAndCraftingSettings(clone, preset);
+                    try
+                    {
+                        ThingDef clone = CloneThingDef(source);
+                        clone.defName = cloneName;
+                        clone.label = (source.label.NullOrEmpty() ? source.defName : source.label)
+                            + (preset.LabelSuffix ?? "");
+                        clone.description = preset.OverrideDescription
+                            ? (preset.CustomDescription ?? "")
+                            : source.description;
+                        clone.modContentPack = content;
+                        clone.generated = true;
+                        clone.shortHash = 0;
+                        clone.index = ushort.MaxValue;
+                        clone.ClearCachedData();
+                        clone.ResolveDefNameHash();
 
-                    clone.shortHash = CreateUniqueShortHash(clone.defName, usedHashes);
-                    DefDatabase<ThingDef>.Add(clone);
-                    clone.PostSetIndices();
-                    generatedDefs.Add(clone);
+                        ApplyCommonSettings(clone, preset);
+                        if (clone.IsApparel)
+                            ApplyApparelSettings(clone, preset);
+                        if (clone.IsWeapon)
+                            ApplyWeaponSettings(clone, preset);
+                        ApplyPresetCategoryAndCraftingSettings(clone, preset);
 
-                    Log.Message("[Lilly Equipment Def Preset Creator] 장비 Def 생성: "
-                        + source.defName + " -> " + clone.defName + " / " + preset.Name);
-                }
-                catch (Exception ex)
-                {
-                    Log.Error("[Lilly Equipment Def Preset Creator] 장비 Def 복제 실패: "
-                        + source.defName + " / " + preset.Name + "\n" + ex);
+                        clone.shortHash = CreateUniqueShortHash(clone.defName, usedHashes);
+                        DefDatabase<ThingDef>.Add(clone);
+                        clone.PostSetIndices();
+                        generatedDefs.Add(clone);
+
+                        Log.Message("[Lilly Equipment Def Preset Creator] 장비 Def 생성: "
+                            + source.defName + " -> " + clone.defName + " / " + preset.Name);
+                    }
+                    catch (Exception ex)
+                    {
+                        Log.Error("[Lilly Equipment Def Preset Creator] 장비 Def 복제 실패: "
+                            + sourceDefName + " / " + preset.Name + "\n" + ex);
+                    }
                 }
             }
 

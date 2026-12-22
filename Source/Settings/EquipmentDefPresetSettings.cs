@@ -9,7 +9,9 @@ namespace Lilly.EquipmentDefPresetCreator.Settings
     {
         public List<EquipmentPresetCategory> Categories = new List<EquipmentPresetCategory>();
         public List<EquipmentDefPreset> Presets = new List<EquipmentDefPreset>();
+        // Legacy save data only. Retained so old clone queues can be migrated without losing active entries.
         public List<EquipmentCloneBinding> CloneBindings = new List<EquipmentCloneBinding>();
+        public bool LegacyCloneQueueMigrated;
         public List<EquipmentSelectionListPreset> SelectionListPresets = new List<EquipmentSelectionListPreset>();
         public List<EquipmentCommonStatPreset> CommonStatPresets = new List<EquipmentCommonStatPreset>();
         public List<EquipmentOptionListPreset> OptionListPresets = new List<EquipmentOptionListPreset>();
@@ -20,7 +22,9 @@ namespace Lilly.EquipmentDefPresetCreator.Settings
             base.ExposeData();
             Scribe_Collections.Look(ref Categories, "categories", LookMode.Deep);
             Scribe_Collections.Look(ref Presets, "presets", LookMode.Deep);
+            // Keep reading the previous queue key for one-way migration into preset-owned targets.
             Scribe_Collections.Look(ref CloneBindings, "cloneBindings", LookMode.Deep);
+            Scribe_Values.Look(ref LegacyCloneQueueMigrated, "legacyCloneQueueMigrated", false);
             Scribe_Collections.Look(ref SelectionListPresets, "selectionListPresets", LookMode.Deep);
             Scribe_Collections.Look(ref CommonStatPresets, "commonStatPresets", LookMode.Deep);
             Scribe_Collections.Look(ref OptionListPresets, "optionListPresets", LookMode.Deep);
@@ -113,6 +117,29 @@ namespace Lilly.EquipmentDefPresetCreator.Settings
                     preset.CategoryId = Categories[0].Id;
             }
 
+            // The old UI required an explicit queue action after selecting sources. Preserve only
+            // queued entries as active targets; checked-but-not-queued sources must not suddenly
+            // generate equipment after upgrading.
+            if (!LegacyCloneQueueMigrated)
+            {
+                foreach (EquipmentDefPreset preset in Presets)
+                {
+                    preset.SelectedSourceDefNames = CloneBindings
+                        .Where(binding => binding.Enabled
+                            && string.Equals(binding.PresetId, preset.Id, StringComparison.Ordinal)
+                            && !string.IsNullOrWhiteSpace(binding.SourceDefName))
+                        .Select(binding => binding.SourceDefName)
+                        .Distinct(StringComparer.Ordinal)
+                        .OrderBy(name => name, StringComparer.Ordinal)
+                        .ToList();
+                }
+
+                LegacyCloneQueueMigrated = true;
+            }
+
+            // The old global queue is no longer used after migration.
+            CloneBindings.Clear();
+
             // Migrate legacy named source-equipment lists into the new CloneTargets tab templates.
             foreach (EquipmentSelectionListPreset legacy in SelectionListPresets)
             {
@@ -133,9 +160,7 @@ namespace Lilly.EquipmentDefPresetCreator.Settings
                 });
             }
 
-            var seen = new HashSet<string>(StringComparer.Ordinal);
-            CloneBindings = CloneBindings
-                .Where(x => seen.Add(x.PresetId + "\n" + x.SourceDefName)).ToList();
+            // CloneBindings remains empty after its one-time migration.
         }
 
         public EquipmentDefPreset GetPreset(string id)

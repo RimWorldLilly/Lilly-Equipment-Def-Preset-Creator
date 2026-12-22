@@ -12,9 +12,9 @@ The first release supports apparel ThingDefs identified by `ThingDef.IsApparel` 
 2. Press `Open Preset Editor` to create categories and presets.
 3. In the preset editor, choose the `All Equipment / Apparel / Weapon` target radio option first, then set the preset name, description, DefName prefix, label suffix, and supported overrides.
 4. Open the active preset's `복제 대상 의류` tab and choose compatible source equipment from collapsible source-mod groups.
-5. Add the selected equipment to the pending queue.
-6. Return to Mod Settings to review or remove queued entries, then press `Save Clone Settings`.
-7. Restart the game to register the generated Defs.
+5. The selected source equipment is stored directly in the active preset's target list; there is no separate queue.
+6. Press `Save` in the editor footer or `Save Selection` in the Clone Targets tab.
+7. Restart the game to register one generated Def for each source stored in each preset.
 
 One source equipment Def can be linked to multiple presets. Use different DefName prefixes when making multiple variants from the same source.
 
@@ -32,7 +32,7 @@ One source equipment Def can be linked to multiple presets. Use different DefNam
 - The target-type radio buttons appear before the preset name field.
 - `Delete Preset` and `Save` are placed in a dedicated footer at the bottom of the editor, away from the tab strip to prevent accidental clicks.
 - Type-specific settings apply only to compatible source Defs.
-- The preset editor is split into top tabs: `General / Stats / ThingCategory / Trade Tags / Crafting Materials / Crafting Options / Recipe Worktables / Apparel Tags / Body Parts / Apparel Layers / Weapon / Clone Targets`. ThingCategory and Trade Tags have separate tabs; Crafting is split into Crafting Materials and Crafting Options, and source equipment selection is a tab on the active preset. The selected tab uses a brighter blue background, a stronger outline, and larger text; inactive tabs have separate dark button surfaces, while hover has its own highlight. The Weapon tab is hidden for Apparel-only presets, and the Apparel tab is hidden for Weapon-only presets. Each tab keeps its own scroll position and has tab-specific Copy / Paste / Save / Load controls. Named templates are separated by tab type. Previously saved source-equipment lists are migrated into the Clone Targets tab templates. Old Apparel tab templates also migrate BodyPartGroupDef and ApparelLayerDef settings into their new tab types, and old Crafting Options templates migrate recipe-worktable settings. Preset Save and Delete actions are in a dedicated footer away from the tab strip.
+- The preset editor is split into top tabs: `General / Stats / ThingCategory / Trade Tags / Crafting Materials / Crafting Options / Recipe Worktables / Apparel Tags / Body Parts / Apparel Layers / Weapon / Clone Targets`. ThingCategory and Trade Tags have separate tabs; Crafting is split into Crafting Materials and Crafting Options, and source equipment selection is a tab on the active preset. The selected tab uses a brighter blue background, a stronger outline, and lighter text without changing font size; inactive tabs have separate dark button surfaces, while hover has its own highlight. The Weapon tab is hidden for Apparel-only presets, and the Apparel tab is hidden for Weapon-only presets. Each tab keeps its own scroll position and has tab-specific Copy / Paste / Save / Load controls. Named templates are separated by tab type. Previously saved source-equipment lists are migrated into the Clone Targets tab templates. Old Apparel tab templates also migrate BodyPartGroupDef and ApparelLayerDef settings into their new tab types, and old Crafting Options templates migrate recipe-worktable settings. Preset Save and Delete actions are in a dedicated footer away from the tab strip.
 - The separate `Categories` panel is removed. Categories are collapsible headers inside one combined `Categories and Presets` list, with each preset directly below its category. Search spans all categories; category creation, rename, and deletion remain available.
 
 ## Common settings
@@ -69,7 +69,7 @@ All crafting-related values are stored **per equipment preset**, not in global m
 - **Recipe worktables**: a dedicated `Recipe Worktables` tab lets you keep the source list, add selected worktables, replace it with selected worktables, or disable automatic recipe generation. Worktable selection uses the same source-mod/value split pane.
 - **Dedicated worktable**: a 1×1 `Lilly Equipment Table` is added to the Production menu and registered for both apparel and weapon bill work givers. It is selected by default for new presets and for existing presets whose worktable selection is empty; explicit existing selections are preserved.
 
-These settings modify only the generated clone, not the source equipment. Newly saved clone bindings are generated on the next game start.
+These settings modify only the generated clone, not the source equipment. Each preset's saved source equipment list is used to generate clones on the next game start.
 
 ## Weapon settings
 
@@ -90,7 +90,7 @@ Melee Tool overrides apply to every copied Tool. Ranged Verb overrides apply to 
 - Generated DefNames are restricted to ASCII letters, digits, and underscores.
 - Existing DefNames are never overwritten; collisions are logged and skipped.
 - Missing source Defs or StatDefs are skipped.
-- Generated Defs are registered after loading completes. Saved source/preset bindings are generated on the next game start.
+- Generated Defs are registered after loading completes. At the next game start, the generator reads each preset's saved source equipment list directly. On upgrade, only entries that were actually in the old pending queue are migrated as active targets; checked-but-not-queued sources are not unexpectedly generated.
 - Implied crafting recipes are registered for generated equipment when the source supports recipe generation.
 
 ## Initial-release limitations

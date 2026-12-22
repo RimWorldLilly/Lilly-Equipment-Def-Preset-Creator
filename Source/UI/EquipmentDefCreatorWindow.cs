@@ -393,7 +393,7 @@ namespace Lilly.EquipmentDefPresetCreator.UI
             Rect deleteRect = new Rect(footer.xMax - actionWidth * 2f - actionGap, footer.y + 3f, actionWidth, 26f);
             Rect saveRect = new Rect(deleteRect.xMax + actionGap, footer.y + 3f, actionWidth, 26f);
             if (Widgets.ButtonText(deleteRect, "프리셋 삭제")) DeletePreset(preset);
-            TooltipHandler.TipRegion(deleteRect, "현재 프리셋과 연결된 복제 대상도 함께 삭제합니다.");
+            TooltipHandler.TipRegion(deleteRect, "현재 프리셋과 해당 프리셋에 저장된 복제 대상 선택도 함께 삭제합니다.");
             if (Widgets.ButtonText(saveRect, "저장")) mod.WriteSettings();
             TooltipHandler.TipRegion(saveRect, "현재 프리셋의 모든 설정을 저장합니다.");
         }
@@ -2239,10 +2239,16 @@ namespace Lilly.EquipmentDefPresetCreator.UI
                 foreach (ThingDef source in GetVisibleSources(preset)) selectedSourceNames.Remove(source.defName);
             TooltipHandler.TipRegion(clearRect, "현재 검색 결과의 선택만 해제합니다. 검색 결과 밖의 선택은 유지합니다.");
 
-            Rect addRect = new Rect(clearRect.xMax + gap, y, buttonWidth, 24f);
-            if (Widgets.ButtonText(addRect, "대기 목록 추가")) AddSelectedBindings(preset);
-            TooltipHandler.TipRegion(addRect,
-                "선택한 장비와 프리셋을 복제 대기 목록에 추가합니다. 실제 Def 생성은 Mod Settings 메인 화면에서 저장한 뒤 재시작하면 진행됩니다.");
+            Rect saveTargetsRect = new Rect(clearRect.xMax + gap, y, buttonWidth, 24f);
+            if (Widgets.ButtonText(saveTargetsRect, "선택 저장"))
+            {
+                SaveSelectionForPreset(preset);
+                mod.WriteSettings();
+                Messages.Message(preset.Name + " 프리셋의 복제 대상 선택을 저장했습니다. 다음 게임 시작 시 생성됩니다.",
+                    MessageTypeDefOf.TaskCompletion, false);
+            }
+            TooltipHandler.TipRegion(saveTargetsRect,
+                "현재 선택 상태를 이 프리셋의 복제 대상으로 저장합니다. 별도 대기 목록은 사용하지 않습니다.");
             y += 29f;
 
             Rect sourceRect = new Rect(inner.x, y, inner.width, Mathf.Max(120f, inner.yMax - y));
@@ -2685,26 +2691,6 @@ namespace Lilly.EquipmentDefPresetCreator.UI
             public string Label;
         }
 
-        private void AddSelectedBindings(EquipmentDefPreset preset)
-        {
-            if (selectedSourceNames.Count == 0)
-            {
-                Messages.Message("원본 장비를 먼저 선택하세요.", MessageTypeDefOf.RejectInput, false);
-                return;
-            }
-
-            foreach (string sourceName in selectedSourceNames)
-            {
-                if (!settings.CloneBindings.Any(x =>
-                    x.PresetId == preset.Id && x.SourceDefName == sourceName))
-                    settings.CloneBindings.Add(new EquipmentCloneBinding(preset.Id, sourceName));
-            }
-
-            SaveSelectionForPreset(preset);
-            Messages.Message("복제 대기 목록에 추가했습니다. 모드 옵션 메인 화면에서 복제 설정을 저장하세요.",
-                MessageTypeDefOf.TaskCompletion, false);
-        }
-
         private void DeleteCategory(EquipmentPresetCategory category)
         {
             if (category == null)
@@ -2838,7 +2824,6 @@ namespace Lilly.EquipmentDefPresetCreator.UI
         private void DeletePreset(EquipmentDefPreset preset)
         {
             settings.Presets.Remove(preset);
-            settings.CloneBindings.RemoveAll(x => x.PresetId == preset.Id);
             selectedPresetId = settings.Presets.FirstOrDefault(x => x.CategoryId == selectedCategoryId)?.Id;
             statNumericBuffers.Clear();
             LoadSelectionForPreset(settings.GetPreset(selectedPresetId));
