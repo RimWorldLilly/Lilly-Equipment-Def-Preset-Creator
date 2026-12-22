@@ -11,6 +11,7 @@ namespace Lilly.EquipmentDefPresetCreator.Settings
         public List<EquipmentDefPreset> Presets = new List<EquipmentDefPreset>();
         public List<EquipmentCloneBinding> CloneBindings = new List<EquipmentCloneBinding>();
         public List<EquipmentSelectionListPreset> SelectionListPresets = new List<EquipmentSelectionListPreset>();
+        public List<EquipmentCommonStatPreset> CommonStatPresets = new List<EquipmentCommonStatPreset>();
 
         public override void ExposeData()
         {
@@ -19,6 +20,7 @@ namespace Lilly.EquipmentDefPresetCreator.Settings
             Scribe_Collections.Look(ref Presets, "presets", LookMode.Deep);
             Scribe_Collections.Look(ref CloneBindings, "cloneBindings", LookMode.Deep);
             Scribe_Collections.Look(ref SelectionListPresets, "selectionListPresets", LookMode.Deep);
+            Scribe_Collections.Look(ref CommonStatPresets, "commonStatPresets", LookMode.Deep);
             if (Scribe.mode == LoadSaveMode.PostLoadInit)
                 EnsureDefaults();
         }
@@ -31,6 +33,9 @@ namespace Lilly.EquipmentDefPresetCreator.Settings
             SelectionListPresets ??= new List<EquipmentSelectionListPreset>();
             SelectionListPresets.RemoveAll(item => item == null);
             foreach (EquipmentSelectionListPreset item in SelectionListPresets) item.EnsureDefaults();
+            CommonStatPresets ??= new List<EquipmentCommonStatPreset>();
+            CommonStatPresets.RemoveAll(item => item == null);
+            foreach (EquipmentCommonStatPreset item in CommonStatPresets) item.EnsureDefaults();
 
             Categories.RemoveAll(x => x == null);
             Presets.RemoveAll(x => x == null);

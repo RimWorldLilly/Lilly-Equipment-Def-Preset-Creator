@@ -40,6 +40,7 @@ One source equipment Def can be linked to multiple presets. Use different DefNam
 - Tag and Def lists provide `Select All` and `Deselect` for the current search results, including BodyPartGroupDef and ApparelLayerDef. Saved values that no current Def can identify remain in a separate group.
 - Every checkbox and radio indicator appears to the left of its label.
 - Trade Tags: browse tags grouped by the mods whose equipment Defs declare them. A tag with the same name across multiple mods shares one selection state; the replace option applies the selected set.
+- Common stats can be copied and pasted between presets. Named Base / Factor / Offset templates are saved in ModSettings and remain available after restarting the game.
 
 Stat Factors are applied by a Harmony patch to worn apparel and the pawn's primary weapon. Negative values follow the relevant StatDef's `applyFactorsIfNegative` setting.
 
@@ -50,6 +51,19 @@ Stat Factors are applied by a Harmony patch to worn apparel and the pawn's prima
 - Apparel Layers: search and multi-select registered ApparelLayerDefs, or manually add an `ApparelLayerDefName` that is not currently listed.
 
 When replacement is disabled, the source list is inherited. When enabled, only checked entries replace the source list. Search narrows the visible choices without clearing selections outside the filter. Previously saved values remain visible even if no current Def advertises them. Manually entered ApparelLayerDefNames are stored as entered; names that do not resolve to a registered Def are ignored when the clone is generated.
+
+## Crafting and category settings
+
+All crafting-related values are stored **per equipment preset**, not in global mod options. Duplicating a preset copies these settings too.
+
+- **ThingCategoryDef**: inherit the source categories or replace them with the preset's selected categories.
+- **Crafting costs**: inherit the source costList or specify multiple materials with an independent quantity for each. An explicitly overridden empty list means zero material cost.
+- **Work amount**: inherit the source recipeMaker.workAmount or set a positive integer. This only applies when the source has a recipeMaker.
+- **Stuff count**: inherit costStuffCount or set a non-negative integer. If difficulty-specific costs exist, the same count is applied there too.
+- **Stuff categories**: inherit stuffCategories or replace them with selected StuffCategoryDefs. An explicitly overridden empty list disallows Stuff ingredients.
+- **Recipe worktables**: keep the source list, add selected worktables, replace it with the selected worktables, or disable automatic recipe generation. Worktables are searchable and selectable by source mod.
+
+These settings modify only the generated clone, not the source equipment. Newly saved clone bindings are generated on the next game start.
 
 ## Weapon settings
 

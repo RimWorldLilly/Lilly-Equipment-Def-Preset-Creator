@@ -12,6 +12,64 @@ namespace Lilly.EquipmentDefPresetCreator.Settings
         Weapon
     }
 
+    public enum EquipmentRecipeUserMode
+    {
+        KeepOriginal,
+        Add,
+        Replace,
+        None
+    }
+
+    public sealed class EquipmentCraftingCost : IExposable
+    {
+        public string ThingDefName;
+        public int Count = 1;
+
+        public EquipmentCraftingCost() { }
+
+        public EquipmentCraftingCost(string thingDefName, int count)
+        {
+            ThingDefName = thingDefName;
+            Count = Math.Max(1, count);
+        }
+
+        public void ExposeData()
+        {
+            Scribe_Values.Look(ref ThingDefName, "thingDefName");
+            Scribe_Values.Look(ref Count, "count", 1);
+        }
+    }
+
+    public sealed class EquipmentCommonStatPreset : IExposable
+    {
+        public string Id;
+        public string Name = "새 공통 스탯";
+        public List<EquipmentStatOverride> StatBases = new List<EquipmentStatOverride>();
+        public List<EquipmentStatOverride> StatFactors = new List<EquipmentStatOverride>();
+        public List<EquipmentStatOverride> StatOffsets = new List<EquipmentStatOverride>();
+
+        public EquipmentCommonStatPreset() { Id = Guid.NewGuid().ToString("N"); }
+
+        public void EnsureDefaults()
+        {
+            if (string.IsNullOrWhiteSpace(Id)) Id = Guid.NewGuid().ToString("N");
+            if (string.IsNullOrWhiteSpace(Name)) Name = "새 공통 스탯";
+            StatBases ??= new List<EquipmentStatOverride>();
+            StatFactors ??= new List<EquipmentStatOverride>();
+            StatOffsets ??= new List<EquipmentStatOverride>();
+        }
+
+        public void ExposeData()
+        {
+            Scribe_Values.Look(ref Id, "id");
+            Scribe_Values.Look(ref Name, "name", "새 공통 스탯");
+            Scribe_Collections.Look(ref StatBases, "statBases", LookMode.Deep);
+            Scribe_Collections.Look(ref StatFactors, "statFactors", LookMode.Deep);
+            Scribe_Collections.Look(ref StatOffsets, "statOffsets", LookMode.Deep);
+            if (Scribe.mode == LoadSaveMode.PostLoadInit) EnsureDefaults();
+        }
+    }
+
     public sealed class EquipmentPresetCategory : IExposable
     {
         public string Id;
@@ -69,6 +127,20 @@ namespace Lilly.EquipmentDefPresetCreator.Settings
 
         public bool OverrideStackLimit;
         public int StackLimit = 1;
+
+        // Crafting and category overrides are stored independently per preset.
+        public bool OverrideThingCategories;
+        public List<string> ThingCategoryDefNames = new List<string>();
+        public bool OverrideCraftingCosts;
+        public List<EquipmentCraftingCost> CraftingCosts = new List<EquipmentCraftingCost>();
+        public bool OverrideRecipeWorkAmount;
+        public int RecipeWorkAmount = 1000;
+        public bool OverrideCostStuffCount;
+        public int CostStuffCount = 75;
+        public bool OverrideStuffCategories;
+        public List<string> StuffCategoryDefNames = new List<string>();
+        public EquipmentRecipeUserMode RecipeUserMode = EquipmentRecipeUserMode.KeepOriginal;
+        public List<string> RecipeUserDefNames = new List<string>();
 
         public List<EquipmentStatOverride> StatBases = new List<EquipmentStatOverride>();
         public List<EquipmentStatOverride> StatFactors = new List<EquipmentStatOverride>();
@@ -130,6 +202,21 @@ namespace Lilly.EquipmentDefPresetCreator.Settings
             ApparelTags ??= new List<string>();
             BodyPartGroupDefNames ??= new List<string>();
             ApparelLayerDefNames ??= new List<string>();
+            ThingCategoryDefNames ??= new List<string>();
+            CraftingCosts ??= new List<EquipmentCraftingCost>();
+            CraftingCosts.RemoveAll(entry => entry == null || string.IsNullOrWhiteSpace(entry.ThingDefName));
+            foreach (EquipmentCraftingCost entry in CraftingCosts)
+                if (entry.Count < 1) entry.Count = 1;
+            StuffCategoryDefNames ??= new List<string>();
+            StuffCategoryDefNames = StuffCategoryDefNames
+                .Where(value => !string.IsNullOrWhiteSpace(value))
+                .Distinct(StringComparer.Ordinal)
+                .OrderBy(value => value, StringComparer.Ordinal).ToList();
+            RecipeUserDefNames ??= new List<string>();
+            RecipeUserDefNames = RecipeUserDefNames
+                .Where(value => !string.IsNullOrWhiteSpace(value))
+                .Distinct(StringComparer.Ordinal)
+                .OrderBy(value => value, StringComparer.Ordinal).ToList();
         }
 
         public void ExposeData()
@@ -145,6 +232,18 @@ namespace Lilly.EquipmentDefPresetCreator.Settings
             Scribe_Values.Look(ref CustomDescription, "customDescription", "");
             Scribe_Values.Look(ref OverrideStackLimit, "overrideStackLimit", false);
             Scribe_Values.Look(ref StackLimit, "stackLimit", 1);
+            Scribe_Values.Look(ref OverrideThingCategories, "overrideThingCategories", false);
+            Scribe_Collections.Look(ref ThingCategoryDefNames, "thingCategoryDefNames", LookMode.Value);
+            Scribe_Values.Look(ref OverrideCraftingCosts, "overrideCraftingCosts", false);
+            Scribe_Collections.Look(ref CraftingCosts, "craftingCosts", LookMode.Deep);
+            Scribe_Values.Look(ref OverrideRecipeWorkAmount, "overrideRecipeWorkAmount", false);
+            Scribe_Values.Look(ref RecipeWorkAmount, "recipeWorkAmount", 1000);
+            Scribe_Values.Look(ref OverrideCostStuffCount, "overrideCostStuffCount", false);
+            Scribe_Values.Look(ref CostStuffCount, "costStuffCount", 75);
+            Scribe_Values.Look(ref OverrideStuffCategories, "overrideStuffCategories", false);
+            Scribe_Collections.Look(ref StuffCategoryDefNames, "stuffCategoryDefNames", LookMode.Value);
+            Scribe_Values.Look(ref RecipeUserMode, "recipeUserMode", EquipmentRecipeUserMode.KeepOriginal);
+            Scribe_Collections.Look(ref RecipeUserDefNames, "recipeUserDefNames", LookMode.Value);
             Scribe_Collections.Look(ref StatBases, "statBases", LookMode.Deep);
             Scribe_Collections.Look(ref StatFactors, "statFactors", LookMode.Deep);
             Scribe_Collections.Look(ref StatOffsets, "statOffsets", LookMode.Deep);

@@ -76,6 +76,7 @@ namespace Lilly.EquipmentDefPresetCreator.Generation
                         ApplyApparelSettings(clone, preset);
                     if (clone.IsWeapon)
                         ApplyWeaponSettings(clone, preset);
+                    ApplyPresetCategoryAndCraftingSettings(clone, preset);
 
                     clone.shortHash = CreateUniqueShortHash(clone.defName, usedHashes);
                     DefDatabase<ThingDef>.Add(clone);
@@ -389,6 +390,134 @@ namespace Lilly.EquipmentDefPresetCreator.Generation
                     verb.warmupTime = Math.Max(0f, preset.RangedWarmup);
                 if (preset.OverrideRangedCooldown)
                     verb.defaultCooldownTime = Math.Max(0f, preset.RangedCooldown);
+            }
+        }
+
+        private static void ApplyPresetCategoryAndCraftingSettings(ThingDef clone, EquipmentDefPreset preset)
+        {
+            if (preset.OverrideThingCategories)
+            {
+                var categories = new List<ThingCategoryDef>();
+                foreach (string defName in preset.ThingCategoryDefNames ?? Enumerable.Empty<string>())
+                {
+                    ThingCategoryDef category = DefDatabase<ThingCategoryDef>.GetNamedSilentFail(defName);
+                    if (category == null)
+                    {
+                        Log.Warning("[Lilly Equipment Def Preset Creator] ThingCategoryDef를 찾지 못했습니다: "
+                            + defName + " (" + clone.defName + ")");
+                        continue;
+                    }
+                    if (!categories.Contains(category))
+                        categories.Add(category);
+                }
+                clone.thingCategories = categories;
+            }
+
+            if (preset.OverrideCraftingCosts)
+            {
+                var customCosts = new List<ThingDefCountClass>();
+                foreach (EquipmentCraftingCost entry in preset.CraftingCosts ?? new List<EquipmentCraftingCost>())
+                {
+                    if (entry == null || entry.Count <= 0 || string.IsNullOrWhiteSpace(entry.ThingDefName))
+                        continue;
+                    ThingDef material = DefDatabase<ThingDef>.GetNamedSilentFail(entry.ThingDefName);
+                    if (material == null)
+                    {
+                        Log.Warning("[Lilly Equipment Def Preset Creator] 제작 재료를 찾지 못했습니다: "
+                            + entry.ThingDefName + " (" + clone.defName + ")");
+                        continue;
+                    }
+                    customCosts.Add(new ThingDefCountClass(material, entry.Count));
+                }
+
+                if (preset.CraftingCosts != null && preset.CraftingCosts.Count > 0 && customCosts.Count == 0)
+                {
+                    Log.Warning("[Lilly Equipment Def Preset Creator] 유효한 제작 재료가 없어 원본 비용을 유지합니다: "
+                        + clone.defName);
+                }
+                else
+                {
+                    clone.costList = customCosts;
+                    clone.costListForDifficulty = null;
+                }
+            }
+
+            if (preset.OverrideRecipeWorkAmount && clone.recipeMaker != null)
+                clone.recipeMaker.workAmount = Math.Max(1, preset.RecipeWorkAmount);
+
+            if (preset.OverrideCostStuffCount)
+            {
+                int count = Math.Max(0, preset.CostStuffCount);
+                clone.costStuffCount = count;
+                if (clone.costListForDifficulty != null)
+                    clone.costListForDifficulty.costStuffCount = count;
+            }
+
+            if (preset.OverrideStuffCategories)
+            {
+                var categories = new List<StuffCategoryDef>();
+                foreach (string defName in preset.StuffCategoryDefNames ?? Enumerable.Empty<string>())
+                {
+                    StuffCategoryDef category = DefDatabase<StuffCategoryDef>.GetNamedSilentFail(defName);
+                    if (category == null)
+                    {
+                        Log.Warning("[Lilly Equipment Def Preset Creator] StuffCategoryDef를 찾지 못했습니다: "
+                            + defName + " (" + clone.defName + ")");
+                        continue;
+                    }
+                    if (!categories.Contains(category))
+                        categories.Add(category);
+                }
+
+                if (preset.StuffCategoryDefNames != null
+                    && preset.StuffCategoryDefNames.Count > 0 && categories.Count == 0)
+                {
+                    Log.Warning("[Lilly Equipment Def Preset Creator] 유효한 Stuff 카테고리가 없어 원본 목록을 유지합니다: "
+                        + clone.defName);
+                }
+                else
+                {
+                    clone.stuffCategories = categories;
+                    clone.stuffCategorySummary = null;
+                }
+            }
+
+            switch (preset.RecipeUserMode)
+            {
+                case EquipmentRecipeUserMode.None:
+                    clone.recipeMaker = null;
+                    break;
+
+                case EquipmentRecipeUserMode.Add:
+                case EquipmentRecipeUserMode.Replace:
+                    if (clone.recipeMaker == null)
+                    {
+                        Log.Warning("[Lilly Equipment Def Preset Creator] 원본에 recipeMaker가 없어 제작대를 변경할 수 없습니다: "
+                            + clone.defName);
+                        break;
+                    }
+
+                    var selectedWorkTables = new List<ThingDef>();
+                    foreach (string defName in preset.RecipeUserDefNames ?? Enumerable.Empty<string>())
+                    {
+                        ThingDef workTable = DefDatabase<ThingDef>.GetNamedSilentFail(defName);
+                        if (workTable != null && workTable.IsWorkTable && !selectedWorkTables.Contains(workTable))
+                            selectedWorkTables.Add(workTable);
+                    }
+
+                    if (preset.RecipeUserMode == EquipmentRecipeUserMode.Replace)
+                    {
+                        clone.recipeMaker.recipeUsers = selectedWorkTables;
+                    }
+                    else
+                    {
+                        if (clone.recipeMaker.recipeUsers == null)
+                            clone.recipeMaker.recipeUsers = new List<ThingDef>();
+                        foreach (ThingDef workTable in selectedWorkTables)
+                            if (!clone.recipeMaker.recipeUsers.Contains(workTable))
+                                clone.recipeMaker.recipeUsers.Add(workTable);
+                    }
+                    break;
             }
         }
 
