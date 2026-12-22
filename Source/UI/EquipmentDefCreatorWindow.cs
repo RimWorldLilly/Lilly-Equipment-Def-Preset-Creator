@@ -234,7 +234,7 @@ namespace Lilly.EquipmentDefPresetCreator.UI
                 if (query.Length > 0 && !categoryMatches && visible.Count == 0) continue;
                 categoryItems[category.Id] = visible;
                 contentHeight += 29f;
-                if (!collapsedPresetCategories.Contains(category.Id)) contentHeight += visible.Count * 52f;
+                if (query.Length > 0 || !collapsedPresetCategories.Contains(category.Id)) contentHeight += visible.Count * 52f;
             }
 
             Rect view = new Rect(0f, 0f, listRect.width - 18f, Mathf.Max(listRect.height, contentHeight + 4f));
@@ -243,7 +243,7 @@ namespace Lilly.EquipmentDefPresetCreator.UI
             foreach (EquipmentPresetCategory category in settings.Categories.OrderBy(item => item.Name, StringComparer.OrdinalIgnoreCase))
             {
                 if (!categoryItems.TryGetValue(category.Id, out List<EquipmentDefPreset> visible)) continue;
-                bool collapsed = collapsedPresetCategories.Contains(category.Id);
+                bool collapsed = query.Length == 0 && collapsedPresetCategories.Contains(category.Id);
                 int total = settings.Presets.Count(item => item.CategoryId == category.Id);
                 Rect header = new Rect(0f, rowY, view.width - 34f, 25f);
                 if (category.Id == selectedCategoryId) Widgets.DrawHighlightSelected(header);
@@ -972,7 +972,7 @@ namespace Lilly.EquipmentDefPresetCreator.UI
             List<ThingDef> visibleMaterials = new List<ThingDef>();
             if (activeNode != null)
             {
-                CollectCraftingMaterialMatches(activeNode, search, false, visibleMaterials);
+                CollectCraftingMaterialMatches(activeNode, search, activeRow?.Inherited ?? false, visibleMaterials);
                 visibleMaterials = visibleMaterials.GroupBy(item => item.defName, StringComparer.Ordinal)
                     .Select(group => group.First()).OrderBy(item => item.label ?? item.defName, StringComparer.OrdinalIgnoreCase)
                     .ThenBy(item => item.defName, StringComparer.Ordinal).ToList();
@@ -1073,6 +1073,7 @@ namespace Lilly.EquipmentDefPresetCreator.UI
             public int SelectedCount;
             public bool Missing;
             public bool Uncategorized;
+            public bool Inherited;
         }
 
         private static void CollectCraftingMaterialCategoryRows(
@@ -1087,7 +1088,7 @@ namespace Lilly.EquipmentDefPresetCreator.UI
             rows.Add(new CraftingMaterialCategoryRow
             {
                 Key = node.Category.defName, Label = node.Category.LabelCap.ToString(),
-                Depth = depth, Count = count, SelectedCount = selectedCount
+                Depth = depth, Count = count, SelectedCount = selectedCount, Inherited = inherited
             });
             foreach (CraftingMaterialCategoryNode child in node.Children)
                 CollectCraftingMaterialCategoryRows(child, search, selected, includeAll, depth + 1, rows);
