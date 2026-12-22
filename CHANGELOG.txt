@@ -1,3 +1,6 @@
+v1.9.30
+- [빌드] GitHub Actions에서 컴파일한 DLL을 Assemblies 폴더에 커밋
+
 - [추가] 자체 ThingCategoryDef와 원본 유지/직접 교체 라디오 버튼
 v1.9.28
 - [빌드] GitHub Actions에서 컴파일한 DLL을 Assemblies 폴더에 커밋
