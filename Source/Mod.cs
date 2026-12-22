@@ -3,6 +3,7 @@ using System.Linq;
 using HarmonyLib;
 using Lilly.EquipmentDefPresetCreator.Settings;
 using Lilly.EquipmentDefPresetCreator.UI;
+using RimWorld;
 using UnityEngine;
 using Verse;
 

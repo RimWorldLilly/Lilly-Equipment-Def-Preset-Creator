@@ -36,7 +36,7 @@ namespace Lilly.EquipmentDefPresetCreator
             Scribe.saver.InitSaving(path, "SettingsBlock");
             try
             {
-                ModSettings serializedSettings = settings;
+                EquipmentDefPresetSettings serializedSettings = settings;
                 Scribe_Deep.Look(ref serializedSettings, "ModSettings", Array.Empty<object>());
             }
             finally
