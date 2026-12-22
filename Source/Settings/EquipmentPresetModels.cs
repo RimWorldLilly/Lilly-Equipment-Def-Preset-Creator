@@ -141,6 +141,7 @@ namespace Lilly.EquipmentDefPresetCreator.Settings
         public List<string> StuffCategoryDefNames = new List<string>();
         public EquipmentRecipeUserMode RecipeUserMode = EquipmentRecipeUserMode.KeepOriginal;
         public List<string> RecipeUserDefNames = new List<string>();
+        public bool DedicatedEquipmentWorkTableDefaultInitialized;
 
         public List<EquipmentStatOverride> StatBases = new List<EquipmentStatOverride>();
         public List<EquipmentStatOverride> StatFactors = new List<EquipmentStatOverride>();
@@ -181,6 +182,7 @@ namespace Lilly.EquipmentDefPresetCreator.Settings
             CategoryId = categoryId;
             Name = name;
             Target = target;
+            EnsureDefaults();
         }
 
         public void EnsureDefaults()
@@ -217,6 +219,21 @@ namespace Lilly.EquipmentDefPresetCreator.Settings
                 .Where(value => !string.IsNullOrWhiteSpace(value))
                 .Distinct(StringComparer.Ordinal)
                 .OrderBy(value => value, StringComparer.Ordinal).ToList();
+
+            if (!DedicatedEquipmentWorkTableDefaultInitialized)
+            {
+                ThingDef dedicatedTable = DefDatabase<ThingDef>.GetNamedSilentFail("Lilly_EquipmentTable");
+                if (dedicatedTable != null)
+                {
+                    if (RecipeUserMode == EquipmentRecipeUserMode.KeepOriginal
+                        && RecipeUserDefNames.Count == 0)
+                    {
+                        RecipeUserMode = EquipmentRecipeUserMode.Add;
+                        RecipeUserDefNames.Add(dedicatedTable.defName);
+                    }
+                    DedicatedEquipmentWorkTableDefaultInitialized = true;
+                }
+            }
         }
 
         public void ExposeData()
@@ -244,6 +261,8 @@ namespace Lilly.EquipmentDefPresetCreator.Settings
             Scribe_Collections.Look(ref StuffCategoryDefNames, "stuffCategoryDefNames", LookMode.Value);
             Scribe_Values.Look(ref RecipeUserMode, "recipeUserMode", EquipmentRecipeUserMode.KeepOriginal);
             Scribe_Collections.Look(ref RecipeUserDefNames, "recipeUserDefNames", LookMode.Value);
+            Scribe_Values.Look(ref DedicatedEquipmentWorkTableDefaultInitialized,
+                "dedicatedEquipmentWorkTableDefaultInitialized", false);
             Scribe_Collections.Look(ref StatBases, "statBases", LookMode.Deep);
             Scribe_Collections.Look(ref StatFactors, "statFactors", LookMode.Deep);
             Scribe_Collections.Look(ref StatOffsets, "statOffsets", LookMode.Deep);

@@ -62,6 +62,7 @@ All crafting-related values are stored **per equipment preset**, not in global m
 - **Stuff count**: inherit costStuffCount or set a non-negative integer. If difficulty-specific costs exist, the same count is applied there too.
 - **Stuff categories**: inherit stuffCategories or replace them with selected StuffCategoryDefs. An explicitly overridden empty list disallows Stuff ingredients.
 - **Recipe worktables**: keep the source list, add selected worktables, replace it with the selected worktables, or disable automatic recipe generation. Worktables are searchable and selectable by source mod.
+- **Dedicated worktable**: a 1×1 `Lilly Equipment Table` is added to the Production menu and registered for both apparel and weapon bill work givers. It is selected by default for new presets and for existing presets whose worktable selection is empty; explicit existing selections are preserved.
 
 These settings modify only the generated clone, not the source equipment. Newly saved clone bindings are generated on the next game start.
 

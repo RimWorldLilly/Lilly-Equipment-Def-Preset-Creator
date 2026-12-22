@@ -62,6 +62,8 @@
 - BodyPartGroupDef 자체에는 고정 부모/자식 목록이 없다. UI는 설치된 종족의 `race.body.AllParts`에서 해당 그룹이 적용된 `BodyPartRecord`를 찾고, 각 record의 `parent` 체인에 있는 상위 부위와 상위 record의 그룹을 집계한다. 확인되는 경우 항목 옆에 `상위 그룹` 및 `상위 부위`를 표시하고, 종족별 차이가 있을 수 있음을 툴팁에 명시한다.
 - 태그·Def 목록의 각 항목 체크박스는 왼쪽, 이름은 오른쪽에 둔다. 적용 장비 유형 라디오도 표시 왼쪽·이름 오른쪽의 공통 UI 함수를 사용한다. ApparelLayerDef는 별도의 DefName 직접 입력도 허용한다. 등록되지 않은 이름은 생성 시 null 필터링으로 적용 대상에서 제외한다. 검색은 기존 선택을 지우지 않으며, 각 대응 Replace 옵션이 켜진 경우 선택 목록 전체로 교체한다.
 - 프리셋별 제작/분류 오버라이드는 ThingCategoryDef 목록, 다중 제작 재료와 수량(costList), recipeMaker.workAmount, costStuffCount, stuffCategories, recipeMaker.recipeUsers 모드를 포함한다. 각 필드는 개별 상속/직접 설정 스위치를 가지며, 프리셋 복제 시 모든 값과 목록을 깊은 복사한다.
+- 전용 제작대 Def는 `Defs/ThingDefs_Buildings/Lilly_EquipmentTable.xml`이며, `Patches/WorkGiverDef_EquipmentTable.xml`에서 `DoBillsMakeApparel`과 `DoBillsMakeWeapons`의 `fixedBillGiverDefs`에 등록한다. 이전 Lilly Apparel Stat Cloner의 1×1 table texture를 재사용한다.
+- EquipmentDefPreset은 첫 초기화 때 `Lilly_EquipmentTable`이 존재하고 제작대 선택이 비어 있으면 RecipeUserMode.Add 및 전용 제작대를 기본 등록한다. `DedicatedEquipmentWorkTableDefaultInitialized` 플래그로 기존 사용자 선택을 덮어쓰지 않는다.
 - 제작 재료 직접 설정이 켜지고 목록이 비어 있으면 비용 0으로 적용한다. 유효하지 않은 저장 재료만 존재하면 원본 비용을 보존하고 경고를 남긴다. RecipeUserMode.None은 clone의 recipeMaker를 null로 만들어 자동 레시피 생성을 막는다.
 - 무기 Tool 수치는 복사된 모든 Tool에 적용한다.
 - 원거리 Verb 수치는 `VerbProperties.IsMeleeAttack == false`인 복사본에 적용한다.

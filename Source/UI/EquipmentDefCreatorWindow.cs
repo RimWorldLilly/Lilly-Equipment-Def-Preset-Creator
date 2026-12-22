@@ -2099,6 +2099,7 @@ namespace Lilly.EquipmentDefPresetCreator.UI
                 StuffCategoryDefNames = new List<string>(p.StuffCategoryDefNames ?? new List<string>()),
                 RecipeUserMode = p.RecipeUserMode,
                 RecipeUserDefNames = new List<string>(p.RecipeUserDefNames ?? new List<string>()),
+                DedicatedEquipmentWorkTableDefaultInitialized = p.DedicatedEquipmentWorkTableDefaultInitialized,
                 StatBases = CloneStats(p.StatBases),
                 StatFactors = CloneStats(p.StatFactors),
                 StatOffsets = CloneStats(p.StatOffsets),

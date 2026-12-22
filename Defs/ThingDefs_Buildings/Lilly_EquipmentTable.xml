@@ -1,0 +1,39 @@
+<?xml version="1.0" encoding="utf-8"?>
+<Defs>
+  <ThingDef ParentName="BenchBase">
+    <defName>Lilly_EquipmentTable</defName>
+    <label>Lilly equipment table</label>
+    <description>A compact dedicated worktable for crafting cloned apparel and weapons.</description>
+    <thingClass>Building_WorkTable</thingClass>
+    <graphicData>
+      <texPath>Things/Building/Production/LillyEquipmentTable</texPath>
+      <graphicClass>Graphic_Single</graphicClass>
+      <drawSize>(1,1)</drawSize>
+      <shadowData>
+        <volume>(0.45,0.25,0.25)</volume>
+        <offset>(0,0,0.20)</offset>
+      </shadowData>
+    </graphicData>
+    <statBases>
+      <WorkToBuild>1</WorkToBuild>
+      <MaxHitPoints>1000000</MaxHitPoints>
+      <Flammability>1.0</Flammability>
+      <Beauty>1</Beauty>
+      <Mass>1</Mass>
+      <WorkTableWorkSpeedFactor>1.0</WorkTableWorkSpeedFactor>
+    </statBases>
+    <size>(1,1)</size>
+    <costList>
+      <WoodLog>1</WoodLog>
+    </costList>
+    <designationCategory>Production</designationCategory>
+    <passability>PassThroughOnly</passability>
+    <pathCost>0</pathCost>
+    <hasInteractionCell>true</hasInteractionCell>
+    <interactionCellOffset>(0,0,-1)</interactionCellOffset>
+    <surfaceType>Item</surfaceType>
+    <inspectorTabs>
+      <li>ITab_Bills</li>
+    </inspectorTabs>
+  </ThingDef>
+</Defs>
