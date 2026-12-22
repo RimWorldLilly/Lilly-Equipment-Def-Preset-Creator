@@ -31,6 +31,7 @@ One source equipment Def can be linked to multiple presets. Use different DefNam
 - A dedicated filter pane sits at the far right of the source equipment list. Checkboxes filter by covered body parts (BodyPartGroupDefs), Apparel Tags (including tags such as Royalty), Trade Tags, and Apparel Layers. The filter pane's Select All / Deselect All buttons act on the current filter search results. Values within one filter group use OR logic; different groups are combined with AND logic.
 - The source equipment list remembers its scroll position per preset category. Switching presets in the same category keeps the position, and switching to another category and back restores that category's last position.
 - The target-type radio buttons appear before the preset name field.
+- The preset editor places 'Delete Preset' in the upper-right header, immediately to the left of 'Save'. The delete button is not duplicated at the bottom of the editor.
 - Type-specific settings apply only to compatible source Defs.
 
 ## Common settings

@@ -290,10 +290,21 @@ namespace Lilly.EquipmentDefPresetCreator.UI
             }
 
             Rect inner = rect.ContractedBy(8f);
-            Rect editorTitleRect = new Rect(inner.x, inner.y, inner.width - 90f, 25f);
+            const float headerButtonWidth = 80f;
+            const float headerButtonGap = 4f;
+            Rect editorSaveRect = new Rect(inner.xMax - headerButtonWidth, inner.y,
+                headerButtonWidth, 24f);
+            Rect editorDeleteRect = new Rect(editorSaveRect.x - headerButtonGap - headerButtonWidth,
+                inner.y, headerButtonWidth, 24f);
+            Rect editorTitleRect = new Rect(inner.x, inner.y,
+                Mathf.Max(0f, editorDeleteRect.x - inner.x - 8f), 25f);
             Widgets.Label(editorTitleRect, "프리셋 편집: " + preset.Name);
             TooltipHandler.TipRegion(editorTitleRect, "현재 프리셋의 장비 생성 설정을 편집합니다.");
-            Rect editorSaveRect = new Rect(inner.xMax - 80f, inner.y, 80f, 24f);
+
+            if (Widgets.ButtonText(editorDeleteRect, "프리셋 삭제"))
+                DeletePreset(preset);
+            TooltipHandler.TipRegion(editorDeleteRect, "현재 프리셋을 삭제합니다.");
+
             if (Widgets.ButtonText(editorSaveRect, "저장")) mod.WriteSettings();
             TooltipHandler.TipRegion(editorSaveRect, "현재 프리셋의 설정을 ModSettings에 저장합니다.");
 
@@ -410,10 +421,6 @@ namespace Lilly.EquipmentDefPresetCreator.UI
 
             editorContentHeight = Mathf.Max(6000f, y + 60f);
             Widgets.EndScrollView();
-
-            float footerY = inner.yMax - 29f;
-            if (Widgets.ButtonText(new Rect(inner.x, footerY, 100f, 24f), "프리셋 삭제"))
-                DeletePreset(preset);
         }
 
         private void DrawThingCategorySettings(EquipmentDefPreset preset, float width, ref float y)
