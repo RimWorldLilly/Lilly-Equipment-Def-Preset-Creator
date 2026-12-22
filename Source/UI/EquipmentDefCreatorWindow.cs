@@ -35,6 +35,7 @@ namespace Lilly.EquipmentDefPresetCreator.UI
         private string apparelTagSearch = "";
         private string bodyPartGroupSearch = "";
         private string apparelLayerSearch = "";
+        private string apparelLayerManualInput = "";
         private readonly HashSet<string> selectedSourceNames = new HashSet<string>(StringComparer.Ordinal);
 
         public EquipmentDefCreatorWindow(EquipmentDefPresetCreatorMod mod)
@@ -309,6 +310,8 @@ namespace Lilly.EquipmentDefPresetCreator.UI
                 DrawDefList("ApparelLayerDef", preset.ApparelLayerDefNames,
                     DefDatabase<ApparelLayerDef>.AllDefsListForReading.Select(d => d.defName),
                     ref apparelLayerSearch, width, ref y);
+                DrawManualDefNameEntry("ApparelLayerDefName 직접 추가", preset.ApparelLayerDefNames,
+                    ref apparelLayerManualInput, width, ref y);
             }
 
             if (preset.Target != EquipmentPresetTarget.Apparel)
@@ -536,6 +539,35 @@ namespace Lilly.EquipmentDefPresetCreator.UI
             selected.Clear();
             selected.AddRange(values.Where(selectedSet.Contains));
             y += 5f;
+        }
+
+        private void DrawManualDefNameEntry(
+            string label,
+            List<string> values,
+            ref string buffer,
+            float width,
+            ref float y)
+        {
+            Widgets.Label(new Rect(0f, y, width, 21f), label);
+            y += 22f;
+
+            buffer = Widgets.TextField(new Rect(0f, y, width - 82f, 23f), buffer ?? "");
+            if (Widgets.ButtonText(new Rect(width - 77f, y, 77f, 23f), "직접 추가")
+                && !string.IsNullOrWhiteSpace(buffer))
+            {
+                string value = buffer.Trim();
+                if (values.Any(existing => string.Equals(existing, value, StringComparison.Ordinal)))
+                {
+                    Messages.Message("이미 추가된 ApparelLayerDefName입니다.", MessageTypeDefOf.RejectInput, false);
+                }
+                else
+                {
+                    values.Add(value);
+                    buffer = "";
+                }
+            }
+
+            y += 28f;
         }
 
         private void DrawFloatOverride(string label, ref bool enabled, ref float value, float width, ref float y)

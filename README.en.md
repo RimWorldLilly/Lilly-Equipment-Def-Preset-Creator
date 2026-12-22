@@ -42,9 +42,9 @@ Stat Factors are applied by a Harmony patch to worn apparel and the pawn's prima
 
 - Apparel Tags: search and multi-select tags already present on apparel Defs, then replace the list.
 - Covered Body Parts: search and multi-select registered BodyPartGroupDefs.
-- Apparel Layers: search and multi-select registered ApparelLayerDefs.
+- Apparel Layers: search and multi-select registered ApparelLayerDefs, or manually add an `ApparelLayerDefName` that is not currently listed.
 
-When replacement is disabled, the source list is inherited. When enabled, only checked entries replace the source list. Search narrows the visible choices without clearing selections outside the filter. Previously saved values remain visible even if no current Def advertises them.
+When replacement is disabled, the source list is inherited. When enabled, only checked entries replace the source list. Search narrows the visible choices without clearing selections outside the filter. Previously saved values remain visible even if no current Def advertises them. Manually entered ApparelLayerDefNames are stored as entered; names that do not resolve to a registered Def are ignored when the clone is generated.
 
 ## Weapon settings
 

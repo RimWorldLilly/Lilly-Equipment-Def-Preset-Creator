@@ -1,3 +1,7 @@
+v1.2.7
+- [개선] ApparelLayerDef 검색·체크 선택에 DefName 직접 입력 및 추가 기능 제공
+- [문서] 한국어·영어 README와 AI 작업 가이드 갱신
+
 v1.1.6
 - [개선] Trade Tags 및 Apparel Tags를 게임에 존재하는 태그 검색·체크박스 다중 선택 방식으로 변경
 - [개선] BodyPartGroupDef와 ApparelLayerDef를 검색 가능한 체크박스 다중 선택 목록으로 변경
