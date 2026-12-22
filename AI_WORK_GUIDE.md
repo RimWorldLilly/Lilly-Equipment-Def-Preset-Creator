@@ -67,6 +67,8 @@
 - 고유 shortHash를 지정하고 `DefDatabase<ThingDef>.InitializeShortHashDictionary()`를 갱신한다.
 - 생성된 장비의 implied recipe는 `RecipeDefGenerator.ImpliedRecipeDefs()`와 `DefGenerator.AddImpliedDef<RecipeDef>`를 사용한다.
 
+- `Source/UI/EquipmentDefCreatorWindow.cs`의 `DrawStringList`/`DrawDefList`는 `ref string search`로 전달된 검색어를 LINQ 람다에서 직접 캡처하지 않는다. UI TextField 적용 후 지역 변수 `searchText`로 복사한 다음 일반 반복문에서 필터링한다. C# CS1628(ref/out/in 매개변수의 람다 캡처 제한)을 피하기 위한 규칙이다.
+
 ## 알려진 제한
 
 - 모든 ThingDef 필드를 자동 편집하는 범용 리플렉션 편집기는 아직 없다.

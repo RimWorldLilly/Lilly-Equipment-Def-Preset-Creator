@@ -486,10 +486,13 @@ namespace Lilly.EquipmentDefPresetCreator.UI
             search = Widgets.TextField(new Rect(0f, y, width, 23f), search ?? "");
             y += 25f;
 
-            foreach (string value in values.Where(value =>
-                string.IsNullOrWhiteSpace(search)
-                || value.IndexOf(search, StringComparison.OrdinalIgnoreCase) >= 0))
+            string searchText = search ?? string.Empty;
+            foreach (string value in values)
             {
+                if (!string.IsNullOrWhiteSpace(searchText)
+                    && value.IndexOf(searchText, StringComparison.OrdinalIgnoreCase) < 0)
+                    continue;
+
                 bool isSelected = selectedSet.Contains(value);
                 Widgets.CheckboxLabeled(new Rect(0f, y, width, 22f), value, ref isSelected);
                 if (isSelected) selectedSet.Add(value);
@@ -524,10 +527,13 @@ namespace Lilly.EquipmentDefPresetCreator.UI
             search = Widgets.TextField(new Rect(0f, y, width, 23f), search ?? "");
             y += 25f;
 
-            foreach (string name in values.Where(name =>
-                string.IsNullOrWhiteSpace(search)
-                || name.IndexOf(search, StringComparison.OrdinalIgnoreCase) >= 0))
+            string searchText = search ?? string.Empty;
+            foreach (string name in values)
             {
+                if (!string.IsNullOrWhiteSpace(searchText)
+                    && name.IndexOf(searchText, StringComparison.OrdinalIgnoreCase) < 0)
+                    continue;
+
                 bool isSelected = selectedSet.Contains(name);
                 Widgets.CheckboxLabeled(new Rect(0f, y, width, 22f), name, ref isSelected);
                 if (isSelected) selectedSet.Add(name);

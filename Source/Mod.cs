@@ -1,4 +1,5 @@
 using HarmonyLib;
+using RimWorld;
 using Lilly.EquipmentDefPresetCreator.Generation;
 using Lilly.EquipmentDefPresetCreator.Settings;
 using Lilly.EquipmentDefPresetCreator.UI;
