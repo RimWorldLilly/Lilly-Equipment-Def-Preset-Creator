@@ -585,6 +585,13 @@ namespace Lilly.EquipmentDefPresetCreator.Generation
         private static void GenerateRecipeDefs(List<ThingDef> generatedDefs)
         {
             var generatedSet = new HashSet<ThingDef>(generatedDefs);
+            var usedRecipeHashes = new HashSet<ushort>(
+                DefDatabase<RecipeDef>.AllDefsListForReading
+                    .Where(recipe => recipe != null).Select(recipe => recipe.shortHash));
+            int generatedRecipeCount = 0;
+
+            // Implied recipes are normally generated before Def references and short hashes are finalized.
+            // These recipes are added later, so complete the registration steps explicitly.
             foreach (RecipeDef recipe in RecipeDefGenerator.ImpliedRecipeDefs())
             {
                 if (recipe == null || recipe.products == null
@@ -592,12 +599,52 @@ namespace Lilly.EquipmentDefPresetCreator.Generation
                     continue;
 
                 if (DefDatabase<RecipeDef>.GetNamedSilentFail(recipe.defName) != null)
+                {
+                    Log.Warning("[Lilly Equipment Def Preset Creator] 같은 이름의 레시피가 이미 있어 생성하지 않습니다: "
+                        + recipe.defName);
                     continue;
+                }
 
                 try
                 {
+                    ThingDef generatedProduct = recipe.products
+                        .Where(product => product != null && generatedSet.Contains(product.thingDef))
+                        .Select(product => product.thingDef).FirstOrDefault();
+
+                    // RecipeDefGenerator copies recipeUsers from the cloned ThingDef's recipeMaker.
+                    // Re-apply that list here so the late-created recipe is explicitly associated with
+                    // every selected worktable before the worktable recipe caches are rebuilt.
+                    if (generatedProduct?.recipeMaker?.recipeUsers != null)
+                    {
+                        recipe.recipeUsers ??= new List<ThingDef>();
+                        foreach (ThingDef workTable in generatedProduct.recipeMaker.recipeUsers)
+                        {
+                            if (workTable != null && !recipe.recipeUsers.Contains(workTable))
+                                recipe.recipeUsers.Add(workTable);
+                        }
+                    }
+
+                    recipe.shortHash = CreateUniqueShortHash(recipe.defName, usedRecipeHashes);
                     DefGenerator.AddImpliedDef<RecipeDef>(recipe);
                     recipe.ResolveReferences();
+                    recipe.PostSetIndices();
+                    generatedRecipeCount++;
+
+                    string users = recipe.recipeUsers == null || recipe.recipeUsers.Count == 0
+                        ? "(작업대 지정 없음)"
+                        : string.Join(", ", recipe.recipeUsers
+                            .Where(user => user != null)
+                            .Select(user => user.defName));
+                    if (recipe.recipeUsers == null || recipe.recipeUsers.Count == 0)
+                    {
+                        Log.Warning("[Lilly Equipment Def Preset Creator] 레시피가 등록됐지만 사용할 작업대가 지정되지 않았습니다: "
+                            + recipe.defName);
+                    }
+                    else
+                    {
+                        Log.Message("[Lilly Equipment Def Preset Creator] 레시피 등록: "
+                            + recipe.defName + " / 작업대: " + users);
+                    }
                 }
                 catch (Exception ex)
                 {
@@ -606,10 +653,24 @@ namespace Lilly.EquipmentDefPresetCreator.Generation
                 }
             }
 
+            if (generatedRecipeCount > 0)
+            {
+                // ThingDefs and RecipeDefs use separate short-hash databases.
+                DefDatabase<RecipeDef>.InitializeShortHashDictionary();
+            }
+            else if (generatedDefs.Any(def => def != null && def.recipeMaker != null))
+            {
+                Log.Warning("[Lilly Equipment Def Preset Creator] 복제 장비에는 recipeMaker가 있지만 등록할 레시피를 만들지 못했습니다. "
+                    + "원본 장비의 recipeMaker 및 기존 RecipeDef 연결을 확인하세요.");
+            }
+
             if (ThingDefAllRecipesCache != null)
             {
-                foreach (ThingDef def in DefDatabase<ThingDef>.AllDefsListForReading.Where(x => x != null && x.IsWorkTable))
+                foreach (ThingDef def in DefDatabase<ThingDef>.AllDefsListForReading
+                    .Where(workTable => workTable != null && workTable.IsWorkTable))
+                {
                     ThingDefAllRecipesCache.SetValue(def, null);
+                }
             }
         }
 
