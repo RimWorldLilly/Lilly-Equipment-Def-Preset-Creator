@@ -77,6 +77,7 @@
 - 생성 DefName은 프리셋 접두사 + 원본 defName이다. ASCII 영문자, 숫자, 밑줄 외 문자를 제거한다.
 - 충돌하는 DefName은 덮어쓰거나 숫자를 붙이지 않는다. 로그 후 건너뛴다.
 - 원본 ThingDef, ApparelProperties, Tool, VerbProperties, recipeMaker 및 변경할 수 있는 목록을 독립 복사한다.
+- ThingDef 복제 시 GraphicData도 별도 객체로 복사한다. 전체 GraphicData 필드는 MemberwiseClone으로 보존하되 cachedGraphic을 분리하고 shaderParameters·attachments·attachPoints·shadowData·damageData·asymmetricLink의 변경 가능한 객체를 복제한다. 실제 Graphic과 UI 아이콘을 만들 때는 ContentFinderRequester.requester를 원본 ThingDef로 설정해 원본 모드 소유의 texPath/uiIconPath를 해석한다. 생성 ThingDef의 modContentPack을 기준으로 원본 모드의 상대 텍스처 경로를 다시 찾지 않는다. 그래픽 초기화에 실패하면 원본의 로드된 Graphic/UI 아이콘 캐시를 대체로 사용하고 로그를 남긴다.
 - RimWorld 1.7의 ThingDef 무기 Verb 목록은 공개 읽기 전용 `Verbs` getter와 private `verbs` backing field로 구성된다. C# 코드에서 `.verbs`를 직접 참조하지 않는다. 복제 시 backing field를 리플렉션으로 분리하고, Verb 설정 적용 시에는 `ThingDef.Verbs`로 순회한다.
 - Options > Mod Settings의 모드 항목은 `About/About.xml`의 `<modIconPath>Lilly_64</modIconPath>`를 사용한다. 원본 아이콘 파일은 `Textures/Lilly_64.png`이며 RimWorld 1.7에서 이 아이콘이 모드 이름 왼쪽에 표시된다.
 - 고유 shortHash를 지정하고 `DefDatabase<ThingDef>.InitializeShortHashDictionary()`를 갱신한다.

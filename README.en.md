@@ -39,6 +39,10 @@ One source equipment Def can be linked to multiple presets. Use different DefNam
 
 The main Mod Options page can save all mod settings to a named XML backup and restore a selected backup. A backup includes categories, presets, source-equipment targets, tab templates, and named list templates. Files are stored under `Config/LillyEquipmentDefPresetCreator/`. Loading a backup replaces the current settings and writes them to the normal Mod Settings file. Generated equipment and recipes are rebuilt after restarting the game.
 
+## Graphic cloning
+
+Generated equipment receives its own cloned GraphicData object. Texture files are not duplicated; the source mod's textures are reused and resolved in the source ThingDef's ContentFinder context so paths are not accidentally looked up under the new mod. Shader, color, size, offset, attachment, shadow, and damage-graphic settings are preserved.
+
 ## Common settings
 
 - DefName prefix, label suffix, custom description

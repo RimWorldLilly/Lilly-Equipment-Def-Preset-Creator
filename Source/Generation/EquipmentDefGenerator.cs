@@ -5,6 +5,7 @@ using System.Reflection;
 using Lilly.EquipmentDefPresetCreator.Defs;
 using Lilly.EquipmentDefPresetCreator.Settings;
 using RimWorld;
+using UnityEngine;
 using Verse;
 
 namespace Lilly.EquipmentDefPresetCreator.Generation
@@ -25,6 +26,12 @@ namespace Lilly.EquipmentDefPresetCreator.Generation
         // RimWorld 1.7 exposes ThingDef.Verbs as a getter, while the backing list is private.
         private static readonly FieldInfo ThingDefVerbsField =
             typeof(ThingDef).GetField("verbs", BindingFlags.Instance | BindingFlags.NonPublic);
+
+        private static readonly FieldInfo GraphicDataCachedGraphic =
+            typeof(GraphicData).GetField("cachedGraphic", BindingFlags.Instance | BindingFlags.NonPublic);
+
+        private static readonly MethodInfo BuildableDefResolveIconMethod =
+            typeof(BuildableDef).GetMethod("ResolveIcon", BindingFlags.Instance | BindingFlags.NonPublic);
 
         private static readonly FieldInfo RecipePremultipliedSmallIngredients =
             typeof(RecipeDef).GetField("premultipliedSmallIngredients", BindingFlags.Instance | BindingFlags.NonPublic);
@@ -198,6 +205,11 @@ namespace Lilly.EquipmentDefPresetCreator.Generation
         {
             var clone = (ThingDef)MemberwiseCloneMethod.Invoke(source, null);
 
+            // Keep graphic configuration independent, but resolve textures against the source
+            // mod. The generated Def belongs to this mod, while its texture paths usually do not.
+            clone.graphicData = CloneGraphicData(source.graphicData);
+            InitializeGraphicCachesFromSource(source, clone);
+
             clone.statBases = CloneStatModifiers(source.statBases);
             clone.equippedStatOffsets = CloneStatModifiers(source.equippedStatOffsets);
             clone.tradeTags = source.tradeTags == null
@@ -228,6 +240,155 @@ namespace Lilly.EquipmentDefPresetCreator.Generation
             }
 
             return clone;
+        }
+
+        private static GraphicData CloneGraphicData(
+            GraphicData source,
+            Dictionary<GraphicData, GraphicData> cache = null)
+        {
+            if (source == null)
+                return null;
+
+            cache ??= new Dictionary<GraphicData, GraphicData>();
+            if (cache.TryGetValue(source, out GraphicData existing))
+                return existing;
+
+            // MemberwiseClone preserves all RimWorld 1.7 fields, including data omitted by
+            // GraphicData.CopyFrom. Replace mutable containers and drop only the cached Graphic.
+            var clone = (GraphicData)MemberwiseCloneMethod.Invoke(source, null);
+            cache[source] = clone;
+
+            if (GraphicDataCachedGraphic != null)
+                GraphicDataCachedGraphic.SetValue(clone, null);
+
+            clone.shaderParameters = CloneMemberwiseList(source.shaderParameters);
+            clone.attachPoints = CloneMemberwiseList(source.attachPoints);
+            clone.attachments = source.attachments == null
+                ? null
+                : source.attachments.Select(item => CloneGraphicData(item, cache)).ToList();
+
+            clone.shadowData = source.shadowData == null
+                ? null
+                : (ShadowData)MemberwiseCloneMethod.Invoke(source.shadowData, null);
+
+            if (source.damageData != null)
+            {
+                clone.damageData = (DamageGraphicData)MemberwiseCloneMethod.Invoke(source.damageData, null);
+                clone.damageData.scratches = CloneStrings(source.damageData.scratches);
+                clone.damageData.scratchMats = source.damageData.scratchMats == null
+                    ? null : new List<Material>(source.damageData.scratchMats);
+            }
+
+            clone.asymmetricLink = source.asymmetricLink == null
+                ? null
+                : (AsymmetricLinkData)MemberwiseCloneMethod.Invoke(source.asymmetricLink, null);
+
+            return clone;
+        }
+
+        private static List<T> CloneMemberwiseList<T>(List<T> source) where T : class
+        {
+            if (source == null)
+                return null;
+
+            var result = new List<T>(source.Count);
+            foreach (T item in source)
+            {
+                result.Add(item == null
+                    ? null
+                    : (T)MemberwiseCloneMethod.Invoke(item, null));
+            }
+            return result;
+        }
+
+        private static void InitializeGraphicCachesFromSource(ThingDef source, ThingDef clone)
+        {
+            if (source == null || clone == null)
+                return;
+
+            Def previousRequester = ContentFinderRequester.requester;
+            ContentFinderRequester.requester = source;
+            try
+            {
+                if (clone.graphicData != null)
+                {
+                    // Resolve relative texture paths while the source mod is the requester.
+                    clone.graphic = clone.graphicData.Graphic;
+                    InitializeAttachedGraphicCaches(clone.graphicData);
+                }
+                else
+                {
+                    clone.graphic = source.graphic;
+                }
+
+                if (!clone.uiIconPath.NullOrEmpty())
+                {
+                    clone.uiIcon = ContentFinder<Texture2D>.Get(clone.uiIconPath, true);
+                    clone.uiIconMaterial = null;
+                }
+                else if (BuildableDefResolveIconMethod != null)
+                {
+                    // Rebuild this Def's icon from its resolved graphic rather than depending
+                    // on the source Def's per-Def UI icon cache.
+                    BuildableDefResolveIconMethod.Invoke(clone, null);
+                }
+                else
+                {
+                    clone.uiIcon = source.uiIcon;
+                    clone.uiIconMaterial = source.uiIconMaterial;
+                }
+
+                clone.stuffUiIcons = source.stuffUiIcons == null
+                    ? null
+                    : new Dictionary<StuffAppearanceDef, Texture2D>(source.stuffUiIcons);
+            }
+            finally
+            {
+                ContentFinderRequester.requester = previousRequester;
+            }
+
+            if (clone.graphic == null || clone.graphic == BaseContent.BadGraphic)
+            {
+                Log.Warning("[Lilly Equipment Def Preset Creator] 복제 그래픽을 초기화하지 못해 원본 그래픽 캐시를 사용합니다: "
+                    + source.defName);
+                clone.graphic = source.graphic;
+            }
+
+            if ((clone.uiIcon == null || clone.uiIcon == BaseContent.BadTex)
+                && source.uiIcon != null && source.uiIcon != BaseContent.BadTex)
+            {
+                Log.Warning("[Lilly Equipment Def Preset Creator] 복제 UI 아이콘을 초기화하지 못해 원본 아이콘 캐시를 사용합니다: "
+                    + source.defName);
+                clone.uiIcon = source.uiIcon;
+                clone.uiIconMaterial = source.uiIconMaterial;
+                clone.uiIconColor = source.uiIconColor;
+                clone.uiIconColorTwo = source.uiIconColorTwo;
+                clone.uiIconAngle = source.uiIconAngle;
+            }
+        }
+
+        private static void InitializeAttachedGraphicCaches(GraphicData graphicData)
+        {
+            var visited = new HashSet<GraphicData>();
+            InitializeAttachedGraphicCaches(graphicData, visited);
+        }
+
+        private static void InitializeAttachedGraphicCaches(
+            GraphicData graphicData,
+            HashSet<GraphicData> visited)
+        {
+            if (graphicData == null || !visited.Add(graphicData) || graphicData.attachments == null)
+                return;
+
+            foreach (GraphicData attachment in graphicData.attachments)
+            {
+                if (attachment == null)
+                    continue;
+
+                // Prewarm child graphics in the same source-mod ContentFinder context.
+                _ = attachment.Graphic;
+                InitializeAttachedGraphicCaches(attachment, visited);
+            }
         }
 
         private static RecipeMakerProperties CloneRecipeMaker(RecipeMakerProperties source)
