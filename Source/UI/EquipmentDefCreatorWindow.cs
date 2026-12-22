@@ -33,6 +33,7 @@ namespace Lilly.EquipmentDefPresetCreator.UI
             new Dictionary<PresetEditorTab, Vector2>();
         private readonly Dictionary<PresetEditorTab, float> editorContentHeightByTab =
             new Dictionary<PresetEditorTab, float>();
+        private float editorViewportHeight;
         private PresetEditorTab selectedEditorTab = PresetEditorTab.General;
         private Vector2 sourceScroll;
 
@@ -350,6 +351,7 @@ namespace Lilly.EquipmentDefPresetCreator.UI
             const float footerGap = 7f;
             float contentY = tabActions.yMax + 5f;
             Rect contentRect = new Rect(inner.x, contentY, inner.width, Mathf.Max(80f, inner.yMax - contentY - footerHeight - footerGap));
+            editorViewportHeight = contentRect.height;
             Rect footer = new Rect(inner.x, inner.yMax - footerHeight, inner.width, footerHeight);
             Widgets.DrawLineHorizontal(footer.x, footer.y - 4f, footer.width);
 
@@ -381,7 +383,7 @@ namespace Lilly.EquipmentDefPresetCreator.UI
                     case PresetEditorTab.ApparelLayers: DrawApparelLayerSettings(preset, width, ref y); break;
                     case PresetEditorTab.Weapon: DrawPresetWeaponSettings(preset, width, ref y); break;
                 }
-                editorContentHeightByTab[selectedEditorTab] = Mathf.Max(contentRect.height, y + 60f);
+                editorContentHeightByTab[selectedEditorTab] = Mathf.Max(contentRect.height, y + 12f);
                 editorScrollByTab[selectedEditorTab] = scrollPosition;
                 Widgets.EndScrollView();
             }
@@ -719,6 +721,23 @@ namespace Lilly.EquipmentDefPresetCreator.UI
 
             if (preset.OverrideCraftingCosts)
             {
+                Rect addCostsRect = new Rect(0f, y, width, 25f);
+                if (Widgets.ButtonText(addCostsRect,
+                    "선택한 재료 추가 (" + pendingCraftingMaterialDefNames.Count + ")"))
+                {
+                    foreach (string defName in pendingCraftingMaterialDefNames)
+                    {
+                        if (!preset.CraftingCosts.Any(entry => entry != null
+                            && string.Equals(entry.ThingDefName, defName, StringComparison.Ordinal)))
+                            preset.CraftingCosts.Add(new EquipmentCraftingCost(defName, 1));
+                    }
+                    pendingCraftingMaterialDefNames.Clear();
+                    mod.WriteSettings();
+                }
+                TooltipHandler.TipRegion(addCostsRect,
+                    "아래 목록에서 선택한 재료를 필요 수량 1로 추가합니다. 이미 추가된 재료는 중복되지 않습니다.");
+                y += 28f;
+
                 for (int i = 0; i < preset.CraftingCosts.Count; i++)
                 {
                     EquipmentCraftingCost entry = preset.CraftingCosts[i];
@@ -767,22 +786,6 @@ namespace Lilly.EquipmentDefPresetCreator.UI
                 }
 
                 DrawCraftingMaterialTree(pendingCraftingMaterialDefNames, width, ref y);
-                Rect addCostsRect = new Rect(0f, y, width, 25f);
-                if (Widgets.ButtonText(addCostsRect,
-                    "선택한 재료 추가 (" + pendingCraftingMaterialDefNames.Count + ")"))
-                {
-                    foreach (string defName in pendingCraftingMaterialDefNames)
-                    {
-                        if (!preset.CraftingCosts.Any(entry => entry != null
-                            && string.Equals(entry.ThingDefName, defName, StringComparison.Ordinal)))
-                            preset.CraftingCosts.Add(new EquipmentCraftingCost(defName, 1));
-                    }
-                    pendingCraftingMaterialDefNames.Clear();
-                    mod.WriteSettings();
-                }
-                TooltipHandler.TipRegion(addCostsRect,
-                    "위 목록에서 선택한 재료를 필요 수량 1로 추가합니다. 이미 추가된 재료는 중복되지 않습니다.");
-                y += 28f;
             }
             else
             {
@@ -976,7 +979,7 @@ namespace Lilly.EquipmentDefPresetCreator.UI
             }
             else if (activeRow?.Uncategorized == true) visibleMaterials = loose;
 
-            const float paneHeight = 340f;
+            float paneHeight = RemainingEditorPickerHeight(y);
             const float paneGap = 6f;
             float leftWidth = Mathf.Clamp(width * 0.31f, 145f, 225f);
             leftWidth = Mathf.Min(leftWidth, width * 0.43f);
@@ -1815,6 +1818,11 @@ namespace Lilly.EquipmentDefPresetCreator.UI
             DrawGroupedValuePicker(label, selected, values, ref search, width, ref y, "Def|" + label, true);
         }
 
+        private float RemainingEditorPickerHeight(float y)
+        {
+            return Mathf.Max(180f, editorViewportHeight - y - 12f);
+        }
+
         private void DrawGroupedValuePicker(
             string label, List<string> selected, List<ModGroupedValue> values,
             ref string search, float width, ref float y, string listType, bool showDefNames)
@@ -1864,7 +1872,7 @@ namespace Lilly.EquipmentDefPresetCreator.UI
             selectedModGroupByList[listType] = activeKey;
             var activeGroup = groups.FirstOrDefault(group => group.Key == activeKey);
 
-            const float paneHeight = 310f;
+            float paneHeight = RemainingEditorPickerHeight(y);
             const float gap = 6f;
             float leftWidth = Mathf.Clamp(width * 0.32f, 145f, 220f);
             leftWidth = Mathf.Min(leftWidth, width * 0.43f);
