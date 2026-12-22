@@ -63,7 +63,7 @@
 - Trade Tags와 Apparel Tags는 좌우 분할 선택기를 사용한다. 왼쪽에 출처 모드 목록, 오른쪽에 선택한 모드에서 선언한 값을 표시한다. 같은 태그가 여러 모드에 선언되어 있으면 각 그룹에 보이지만 체크 상태는 공유한다.
 - `DrawStringList`와 `DrawDefList`의 각 체크 목록에는 이름을 입력하는 저장/불러오기와 임시 복사/붙여넣기 도구 모음을 제공한다. 이름 붙인 목록은 ModSettings에 저장하고, 같은 ListType끼리만 불러오거나 붙여넣는다. ListType은 Tag/Def와 각 목록 라벨 조합으로 구분해 BodyPartGroupDef, Apparel Tags, 제작대 등 서로 다른 목록이 섞이지 않게 한다. 복사/붙여넣기는 현재 실행 중 UI의 임시 클립보드이며, 저장/불러오기는 게임 설정에 지속 보관한다.
 - 공통 Stat Bases / Stat Factors / Stat Offsets는 현재 프리셋에서 임시 복사해 다른 프리셋에 붙여넣을 수 있다. 이름 있는 EquipmentCommonStatPreset 목록은 EquipmentDefPresetSettings.CommonStatPresets에 저장되며, 세 목록의 값과 Enabled 상태를 함께 보존한다.
-- BodyPartGroupDef와 ApparelLayerDef도 좌우 분할 선택기를 사용한다. 왼쪽에 출처 모드, 오른쪽에 해당 Def 목록을 표시한다. `DrawStringList` 및 `DrawDefList`의 각 모드 그룹 헤더에는 `모두 선택`/`선택 해제` 버튼을 나란히 배치한다. 버튼은 현재 검색 결과에서 해당 모드에 표시된 항목만 변경하고, 그룹이 접혀 있어도 동작한다. 목록 상단의 전체 선택/해제는 전체 검색 결과에 적용한다. 저장된 미등록 값은 별도 그룹에 보존한다. 같은 이름의 태그는 기존 데이터 모델상 선택 상태를 공유하므로, 한 그룹에서 해제하면 동일 태그가 있는 다른 그룹에도 해제 상태가 반영된다.
+- BodyPartGroupDef와 ApparelLayerDef도 좌우 분할 선택기를 사용한다. 왼쪽은 출처 모드 목록이고 오른쪽은 선택한 모드의 Def 목록이다. 오른쪽 상단의 `모두 선택`/`해제`는 현재 선택 모드에만 적용하며, 목록 상단의 전체 선택/해제는 현재 검색 결과 전체에 적용한다. 저장된 미등록 값은 저장 전용 출처 그룹에 보존한다. 같은 이름의 태그는 기존 데이터 모델상 선택 상태를 공유한다.
 - BodyPartGroupDef 자체에는 고정 부모/자식 목록이 없다. UI는 설치된 종족의 `race.body.AllParts`에서 해당 그룹이 적용된 `BodyPartRecord`를 찾고, 각 record의 `parent` 체인에 있는 상위 부위와 상위 record의 그룹을 집계한다. 확인되는 경우 항목 옆에 `상위 그룹` 및 `상위 부위`를 표시하고, 종족별 차이가 있을 수 있음을 툴팁에 명시한다.
 - 태그·Def 목록의 각 항목 체크박스는 왼쪽, 이름은 오른쪽에 둔다. 적용 장비 유형 라디오도 표시 왼쪽·이름 오른쪽의 공통 UI 함수를 사용한다. ApparelLayerDef는 별도의 DefName 직접 입력도 허용한다. 등록되지 않은 이름은 생성 시 null 필터링으로 적용 대상에서 제외한다. 검색은 기존 선택을 지우지 않으며, 각 대응 Replace 옵션이 켜진 경우 선택 목록 전체로 교체한다.
 - 프리셋별 제작/분류 오버라이드는 ThingCategoryDef 목록, 다중 제작 재료와 수량(costList), recipeMaker.workAmount, costStuffCount, stuffCategories, recipeMaker.recipeUsers 모드를 포함한다. 제작 재료 후보 UI는 왼쪽에 ThingCategoryDef parent/childCategories 계층, 오른쪽에 선택 분류의 childThingDefs를 표시한다. 레시피 제작대 설정은 별도 RecipeWorktables 탭으로 분리한다. 각 필드는 개별 상속/직접 설정 스위치를 가지며, 프리셋 복제 시 모든 값과 목록을 깊은 복사한다.
@@ -83,7 +83,7 @@
 
 - `Source/UI/EquipmentDefCreatorWindow.cs`의 `DrawStringList`/`DrawDefList`는 `ref string search`로 전달된 검색어를 LINQ 람다에서 직접 캡처하지 않는다. UI TextField 적용 후 지역 변수로 복사한 다음 일반 반복문에서 필터링한다. C# CS1628(ref/out/in 매개변수의 람다 캡처 제한)을 피하기 위한 규칙이다.
 - 체크박스·라디오 버튼은 `DrawCheckboxWithLabel`/`DrawRadioButtonWithLabel`을 사용해 표시를 왼쪽, 이름을 오른쪽에 배치한다. 목록 항목은 기본 `Widgets.CheckboxLabeled`/`Widgets.RadioButtonLabeled`를 사용하지 않는다.
-- `ModGroupedValue`로 태그와 Def의 출처 모드를 유지하고, `collapsedOptionGroups`로 각 목록의 모드 그룹 접기 상태를 개별 관리한다. BodyPartGroupDef는 `BodyDef.AllParts`의 `BodyPartRecord.parent` 체인을 분석해 상위 그룹과 상위 부위를 함께 표시한다.
+- `ModGroupedValue`로 태그와 Def의 출처 모드를 유지하고, `selectedModGroupByList`로 각 좌우 분할 목록의 현재 선택 모드를 관리한다. 좌측과 우측 스크롤 위치도 목록 종류별로 독립 보관한다. BodyPartGroupDef는 `BodyDef.AllParts`의 `BodyPartRecord.parent` 체인을 분석해 상위 그룹과 상위 부위를 툴팁에서 확인할 수 있게 한다.
 
 ## 알려진 제한
 
