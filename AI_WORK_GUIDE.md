@@ -21,6 +21,7 @@
 - 하나의 프리셋을 여러 원본 장비에 재사용한다.
 - 하나의 원본 장비에 서로 다른 프리셋을 적용할 수 있다.
 - 프리셋 관리와 복제 작업은 별도 탭이다.
+- 프리셋 편집 화면의 적용 장비 유형 라디오(전체 장비/의류/무기)는 프리셋 이름 입력란보다 위에 표시한다.
 - 최초 개발 범위는 의류와 무기 등 장비류에 한정한다.
 - 복제 Def는 게임 로딩 완료 시점에 등록한다. UI에서 원본-프리셋 연결을 저장하면 다음 게임 시작 때 생성한다.
 
@@ -50,6 +51,7 @@
 
 - 비활성 오버라이드는 원본 값을 유지한다.
 - Stat Bases는 `ThingDef.statBases`, Stat Offsets는 `ThingDef.equippedStatOffsets`에 적용한다.
+- `+ StatDef` 선택창은 StatDef를 `StatCategoryDef`별로 그룹화한 카탈로그로 표시한다. 카테고리를 선택하면 해당 분류의 스탯 목록을 열며, 이미 해당 프리셋 목록에 추가된 StatDef는 선택 항목에서 제외한다.
 - Stat Factors는 `EquipmentStatFactorsExtension`에 저장하고 Harmony postfix에서 착용 의류 및 주 무기에 적용한다.
 - Trade Tags는 추가 또는 전체 교체를 지원한다.
 - Apparel Tags, BodyPartGroups, Apparel Layers는 대응하는 Replace 옵션이 켜진 경우 목록 전체를 교체한다.

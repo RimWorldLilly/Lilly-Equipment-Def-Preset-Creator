@@ -250,9 +250,9 @@ namespace Lilly.EquipmentDefPresetCreator.UI
             float y = 0f;
             float width = view.width;
 
+            DrawTarget(preset, width, ref y);
             DrawTextRow("프리셋 이름", ref preset.Name, width, ref y);
             DrawTextRow("설명", ref preset.Description, width, ref y);
-            DrawTarget(preset, width, ref y);
             DrawTextRow("생성 DefName 접두사", ref preset.DefNamePrefix, width, ref y);
             DrawTextRow("Label 접미사", ref preset.LabelSuffix, width, ref y);
 
@@ -395,16 +395,59 @@ namespace Lilly.EquipmentDefPresetCreator.UI
         {
             var existing = new HashSet<string>(entries.Where(x => x != null)
                 .Select(x => x.StatDefName), StringComparer.Ordinal);
-            List<FloatMenuOption> options = DefDatabase<StatDef>.AllDefsListForReading
+
+            List<StatDef> availableStats = DefDatabase<StatDef>.AllDefsListForReading
                 .Where(x => x != null && !existing.Contains(x.defName))
-                .OrderBy(x => x.category?.displayOrder ?? int.MaxValue)
-                .ThenBy(x => x.LabelCap.ToString(), StringComparer.OrdinalIgnoreCase)
-                .Select(stat => new FloatMenuOption(stat.LabelCap + " (" + stat.defName + ")",
+                .ToList();
+
+            if (availableStats.Count == 0)
+            {
+                Messages.Message("추가할 StatDef가 없습니다.", MessageTypeDefOf.RejectInput, false);
+                return;
+            }
+
+            var categories = availableStats
+                .GroupBy(stat => stat.category)
+                .OrderBy(group => group.Key?.displayOrder ?? int.MaxValue)
+                .ThenBy(group => group.Key == null
+                    ? "분류 없음"
+                    : group.Key.LabelCap.ToString(), StringComparer.OrdinalIgnoreCase)
+                .ToList();
+
+            List<FloatMenuOption> categoryOptions = categories
+                .Select(group =>
+                {
+                    string categoryName = group.Key == null
+                        ? "분류 없음"
+                        : group.Key.LabelCap.ToString();
+                    List<StatDef> stats = group
+                        .OrderBy(stat => stat.LabelCap.ToString(), StringComparer.OrdinalIgnoreCase)
+                        .ThenBy(stat => stat.defName, StringComparer.Ordinal)
+                        .ToList();
+
+                    return new FloatMenuOption(
+                        categoryName + " (" + stats.Count + ")",
+                        () => OpenStatCategoryMenu(categoryName, stats, entries, defaultValue));
+                })
+                .ToList();
+
+            Find.WindowStack.Add(new FloatMenu(categoryOptions, "Stat 카탈로그"));
+        }
+
+        private void OpenStatCategoryMenu(
+            string categoryName,
+            List<StatDef> stats,
+            List<EquipmentStatOverride> entries,
+            float defaultValue)
+        {
+            List<FloatMenuOption> options = stats
+                .Select(stat => new FloatMenuOption(
+                    stat.LabelCap + " (" + stat.defName + ")",
                     () => entries.Add(new EquipmentStatOverride(stat.defName, defaultValue))))
                 .ToList();
 
-            if (options.Count > 0) Find.WindowStack.Add(new FloatMenu(options));
-            else Messages.Message("추가할 StatDef가 없습니다.", MessageTypeDefOf.RejectInput, false);
+            if (options.Count > 0)
+                Find.WindowStack.Add(new FloatMenu(options, categoryName));
         }
 
         private void DrawStringList(string label, List<string> values, ref string buffer, float width, ref float y)

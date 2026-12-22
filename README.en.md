@@ -10,7 +10,7 @@ The first release supports apparel ThingDefs identified by `ThingDef.IsApparel` 
 
 1. Open `Lilly Equipment Def Preset Creator` from Options → Mod Settings.
 2. In `Preset Manager`, create categories and presets.
-3. Configure each preset's target type, generated DefName prefix, label suffix, and supported field overrides.
+3. In the preset editor, choose the `All Equipment / Apparel / Weapon` target radio option first; the preset name and description fields appear below it, followed by the generated DefName prefix, label suffix, and supported field overrides.
 4. Open `Clone Work` and select a preset.
 5. Search for and select compatible source equipment.
 6. Add source/preset combinations to the clone queue.
@@ -25,6 +25,7 @@ One source equipment Def can be linked to multiple presets. Use different DefNam
 - Presets are saved independently.
 - Duplicate a preset to create a variant.
 - Each preset targets Apparel, Weapon, or All Equipment.
+- The target-type radio buttons appear before the preset name field.
 - Type-specific settings apply only to compatible source Defs.
 
 ## Common settings
@@ -32,6 +33,7 @@ One source equipment Def can be linked to multiple presets. Use different DefNam
 - DefName prefix, label suffix, custom description
 - Stack limit
 - Stat Bases / Stat Factors / Stat Offsets
+- Clicking `+ StatDef` opens a catalog grouped by StatCategoryDef. Choose a category to browse its StatDefs; entries already added to that list are hidden.
 - Trade Tags (append or replace)
 
 Stat Factors are applied by a Harmony patch to worn apparel and the pawn's primary weapon. Negative values follow the relevant StatDef's `applyFactorsIfNegative` setting.
