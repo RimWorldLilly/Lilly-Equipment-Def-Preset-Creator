@@ -571,9 +571,40 @@ namespace Lilly.EquipmentDefPresetCreator.Generation
 
             if (preset.ReplaceApparelLayers)
             {
-                clone.apparel.layers = preset.ApparelLayerDefNames
-                    .Select(x => DefDatabase<ApparelLayerDef>.GetNamedSilentFail(x))
-                    .Where(x => x != null).Distinct().ToList();
+                List<string> requestedNames = (preset.ApparelLayerDefNames ?? new List<string>())
+                    .Where(name => !string.IsNullOrWhiteSpace(name))
+                    .Distinct(StringComparer.Ordinal).ToList();
+                var resolvedLayers = new List<ApparelLayerDef>();
+                var unresolvedNames = new List<string>();
+
+                foreach (string defName in requestedNames)
+                {
+                    ApparelLayerDef layer = DefDatabase<ApparelLayerDef>.GetNamedSilentFail(defName);
+                    if (layer == null)
+                        unresolvedNames.Add(defName);
+                    else if (!resolvedLayers.Contains(layer))
+                        resolvedLayers.Add(layer);
+                }
+
+                if (unresolvedNames.Count > 0)
+                {
+                    Log.Warning("[Lilly Equipment Def Preset Creator] 등록되지 않은 ApparelLayerDefName을 무시합니다: "
+                        + clone.defName + " / " + string.Join(", ", unresolvedNames));
+                }
+
+                if (resolvedLayers.Count > 0)
+                {
+                    clone.apparel.layers = resolvedLayers;
+                }
+                else
+                {
+                    // Apparel with an empty layers list triggers RimWorld's missing-last-layer
+                    // error. Invalid/empty overrides must not erase a valid source layer list.
+                    Log.Warning("[Lilly Equipment Def Preset Creator] 유효한 ApparelLayerDef가 없어 원본 장착 레이어를 유지합니다: "
+                        + clone.defName + " / 원본 레이어: "
+                        + string.Join(", ", (clone.apparel.layers ?? new List<ApparelLayerDef>())
+                            .Where(layer => layer != null).Select(layer => layer.defName)));
+                }
             }
 
             if (ApparelInterferenceCache != null)

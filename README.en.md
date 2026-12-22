@@ -61,9 +61,9 @@ Stat Factors are applied by a Harmony patch to worn apparel and the pawn's prima
 
 - Apparel Tags: search and multi-select tags already present on apparel Defs, then replace the list.
 - Covered Body Parts: search and multi-select registered BodyPartGroupDefs grouped by source mod, with Select All and Deselect for the current search. When a loaded race's body definition reveals parent groups or parent body parts for an entry, that hierarchy is shown beside the entry.
-- Apparel Layers: search and multi-select registered ApparelLayerDefs, or manually add an `ApparelLayerDefName` that is not currently listed.
+- Apparel Layers: search and multi-select registered ApparelLayerDefs. Manual `ApparelLayerDefName` entry only references an existing DefName already registered in DefDatabase; it does not create a new ApparelLayerDef. Unknown names are rejected by the UI.
 
-When replacement is disabled, the source list is inherited. When enabled, only checked entries replace the source list. Search narrows the visible choices without clearing selections outside the filter. Previously saved values remain visible even if no current Def advertises them. Manually entered ApparelLayerDefNames are stored as entered; names that do not resolve to a registered Def are ignored when the clone is generated.
+When replacement is disabled, the source list is inherited. When enabled, only checked entries replace the source list. Search narrows the visible choices without clearing selections outside the filter. Previously saved values remain visible even if no current Def advertises them. Previously saved names that no longer resolve are shown with a warning and ignored during generation. If no valid layer resolves, the clone keeps the source apparel layers instead of receiving an empty list, preventing RimWorld's missing-last-layer error.
 
 ## Crafting and category settings
 

@@ -639,11 +639,27 @@ namespace Lilly.EquipmentDefPresetCreator.UI
             Section("Apparel Layers", width, ref y);
             Rect toggle = new Rect(0f, y, width, 24f);
             DrawCheckboxWithLabel(toggle, "Apparel Layers 교체", ref preset.ReplaceApparelLayers);
-            TooltipHandler.TipRegion(toggle, "켜면 생성 의류의 ApparelLayerDef 목록을 선택 항목으로 교체합니다. 끄면 원본 레이어를 유지합니다.");
+            TooltipHandler.TipRegion(toggle, "켜면 등록된 ApparelLayerDef만 생성 의류에 적용합니다. 유효한 항목이 하나도 없으면 빈 레이어 목록을 만들지 않고 원본 레이어를 유지합니다.");
             y += 26f;
+
+            List<string> missingNames = (preset.ApparelLayerDefNames ?? new List<string>())
+                .Where(name => !string.IsNullOrWhiteSpace(name)
+                    && DefDatabase<ApparelLayerDef>.GetNamedSilentFail(name) == null)
+                .Distinct(StringComparer.Ordinal).ToList();
+            if (missingNames.Count > 0)
+            {
+                Rect warningRect = new Rect(0f, y, width, 36f);
+                Widgets.Label(warningRect, "현재 등록된 ApparelLayerDef가 아닌 이름: "
+                    + string.Join(", ", missingNames)
+                    + "  (직접 추가는 새 Def를 만들지 않습니다.)");
+                TooltipHandler.TipRegion(warningRect,
+                    "아래 이름은 현재 DefDatabase<ApparelLayerDef>에서 찾을 수 없습니다. 해당 Def를 XML 등으로 먼저 등록해야 실제 장비에 적용됩니다.");
+                y += 38f;
+            }
+
             DrawDefList("ApparelLayerDef", preset.ApparelLayerDefNames,
                 DefDatabase<ApparelLayerDef>.AllDefsListForReading, ref apparelLayerSearch, width, ref y);
-            DrawManualDefNameEntry("ApparelLayerDefName 직접 추가", preset.ApparelLayerDefNames,
+            DrawManualDefNameEntry("기존 ApparelLayerDefName 직접 추가", preset.ApparelLayerDefNames,
                 ref apparelLayerManualInput, width, ref y);
         }
 
@@ -2089,14 +2105,24 @@ namespace Lilly.EquipmentDefPresetCreator.UI
                 && !string.IsNullOrWhiteSpace(buffer))
             {
                 string value = buffer.Trim();
-                if (values.Any(existing => string.Equals(existing, value, StringComparison.Ordinal)))
+                ApparelLayerDef layer = DefDatabase<ApparelLayerDef>.GetNamedSilentFail(value);
+                if (layer == null)
                 {
-                    Messages.Message("이미 추가된 ApparelLayerDefName입니다.", MessageTypeDefOf.RejectInput, false);
+                    Messages.Message("등록된 ApparelLayerDef를 찾을 수 없습니다: " + value
+                        + ". 직접 추가는 새 Def를 생성하지 않습니다. 실제 DefName을 입력하세요.",
+                        MessageTypeDefOf.RejectInput, false);
+                }
+                else if (values.Any(existing => string.Equals(existing, value, StringComparison.Ordinal)))
+                {
+                    Messages.Message("이미 추가된 ApparelLayerDefName입니다: " + value,
+                        MessageTypeDefOf.RejectInput, false);
                 }
                 else
                 {
                     values.Add(value);
                     buffer = "";
+                    Messages.Message("ApparelLayerDef를 추가했습니다: " + layer.LabelCap + " [" + layer.defName + "]",
+                        MessageTypeDefOf.PositiveEvent, false);
                 }
             }
 
