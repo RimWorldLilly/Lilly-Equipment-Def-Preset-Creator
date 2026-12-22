@@ -8,14 +8,14 @@ The first release supports apparel ThingDefs identified by `ThingDef.IsApparel` 
 
 ## Workflow
 
-1. Open `Lilly Equipment Def Preset Creator` from Options → Mod Settings.
+1. Open `Lilly Equipment Def Preset Creator` from Options → Mod Settings. Its main page has separate `Preset Manager` and `Clone Work` entry buttons.
 2. Use the separate `Preset Manager` and `Clone Work` buttons on the mod's settings main screen to open the desired workspace directly.
 3. In `Preset Manager`, create categories and presets.
 4. In the preset editor, choose the `All Equipment / Apparel / Weapon` target radio option first; the preset name and description fields appear below it, followed by the generated DefName prefix, label suffix, and supported field overrides.
 5. Return to the mod settings main screen and press `Clone Work` to open that workspace.
 6. Select a preset, then search for and select compatible source equipment.
-7. Add source/preset combinations to the clone queue.
-8. Review generated DefNames and save the queue.
+7. Add selected equipment to the pending queue.
+8. Return to the mod settings main page to review or remove queued entries and press `Save Clone Settings`.
 9. Restart the game to register the generated Defs.
 
 One source equipment Def can be linked to multiple presets. Use different DefName prefixes when making multiple variants from the same source.
@@ -27,6 +27,7 @@ One source equipment Def can be linked to multiple presets. Use different DefNam
 - Duplicate a preset to create a variant.
 - Each preset targets Apparel, Weapon, or All Equipment.
 - The mod settings main screen has separate `Preset Manager` and `Clone Work` entry buttons. Each opens its workspace directly; there is no tab switcher inside the full-screen workspace.
+- The source equipment list shows each ThingDef icon. Add selections to the pending queue, then review/remove entries and save the clone settings from the mod settings main page.
 - The target-type radio buttons appear before the preset name field.
 - Type-specific settings apply only to compatible source Defs.
 

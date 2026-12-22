@@ -22,7 +22,6 @@ namespace Lilly.EquipmentDefPresetCreator.UI
         private Vector2 presetScroll;
         private Vector2 editorScroll;
         private Vector2 sourceScroll;
-        private Vector2 bindingScroll;
 
         private string selectedCategoryId;
         private string selectedPresetId;
@@ -95,7 +94,7 @@ namespace Lilly.EquipmentDefPresetCreator.UI
         {
             float gap = 8f;
             float categoryWidth = Mathf.Max(155f, rect.width * 0.17f);
-            float presetWidth = Mathf.Max(210f, rect.width * 0.23f);
+            float presetWidth = Mathf.Max(105f, rect.width * 0.115f);
             Rect categories = new Rect(rect.x, rect.y, categoryWidth, rect.height);
             Rect presets = new Rect(categories.xMax + gap, rect.y, presetWidth, rect.height);
             Rect editor = new Rect(presets.xMax + gap, rect.y, rect.xMax - presets.xMax - gap, rect.height);
@@ -666,25 +665,9 @@ namespace Lilly.EquipmentDefPresetCreator.UI
                 AddSelectedBindings(preset);
             y += 29f;
 
-            float sourceHeight = Mathf.Max(140f, inner.height * 0.48f);
+            float sourceHeight = Mathf.Max(140f, inner.yMax - y - 5f);
             Rect sourceRect = new Rect(inner.x, y, inner.width, sourceHeight);
             DrawSourceList(sourceRect, preset);
-            y += sourceHeight + 5f;
-
-            Widgets.Label(new Rect(inner.x, y, inner.width, 22f),
-                "③ 복제 대기 목록 (" + settings.CloneBindings.Count + ")");
-            y += 23f;
-
-            Rect bindingsRect = new Rect(inner.x, y, inner.width, inner.yMax - y - 45f);
-            DrawBindingList(bindingsRect);
-
-            Rect saveRect = new Rect(inner.x, inner.yMax - 36f, inner.width, 30f);
-            if (Widgets.ButtonText(saveRect, "복제 설정 저장 · 다음 게임 시작 시 Def 생성"))
-            {
-                mod.WriteSettings();
-                Messages.Message("복제 대기 목록을 저장했습니다. 게임 재시작 후 Def가 등록됩니다.",
-                    MessageTypeDefOf.TaskCompletion, false);
-            }
         }
 
         private List<ThingDef> GetVisibleSources(EquipmentDefPreset preset)
@@ -721,8 +704,8 @@ namespace Lilly.EquipmentDefPresetCreator.UI
                     if (selected) selectedSourceNames.Remove(source.defName);
                     else selectedSourceNames.Add(source.defName);
                 }
-                Widgets.Label(new Rect(row.x + 5f, row.y + 3f, 28f, 22f),
-                    source.IsApparel ? "의" : "무");
+                Widgets.ThingIcon(new Rect(row.x + 3f, row.y + 1f, 26f, 26f),
+                    source, null, null, 1f, null, null, 1f);
                 Widgets.Label(new Rect(row.x + 35f, row.y + 3f, row.width - 40f, 22f),
                     (source.label ?? source.defName) + " [" + source.defName + "]");
                 rowY += 31f;
@@ -731,31 +714,6 @@ namespace Lilly.EquipmentDefPresetCreator.UI
 
             Widgets.Label(new Rect(rect.x + 8f, rect.yMax - 21f, rect.width - 16f, 18f),
                 "검색 결과 " + visible.Count + "개 · 선택 " + selectedSourceNames.Count + "개");
-        }
-
-        private void DrawBindingList(Rect rect)
-        {
-            Widgets.DrawMenuSection(rect);
-            Rect inner = rect.ContractedBy(5f);
-            float viewHeight = Mathf.Max(inner.height, settings.CloneBindings.Count * 30f);
-            Widgets.BeginScrollView(inner, ref bindingScroll,
-                new Rect(0f, 0f, inner.width - 18f, viewHeight));
-
-            float y = 0f;
-            foreach (EquipmentCloneBinding binding in settings.CloneBindings.ToList())
-            {
-                EquipmentDefPreset preset = settings.GetPreset(binding.PresetId);
-                ThingDef source = DefDatabase<ThingDef>.GetNamedSilentFail(binding.SourceDefName);
-                Rect row = new Rect(0f, y, inner.width - 18f, 27f);
-                string cloneName = preset == null || source == null
-                    ? "(확인 필요)" : EquipmentDefGenerator.BuildDefName(preset, source);
-                Widgets.Label(new Rect(row.x + 4f, row.y + 3f, row.width - 40f, 21f),
-                    (preset?.Name ?? "프리셋 없음") + " ← " + binding.SourceDefName + " → " + cloneName);
-                if (Widgets.ButtonText(new Rect(row.xMax - 32f, row.y, 30f, 24f), "X"))
-                    settings.CloneBindings.Remove(binding);
-                y += 30f;
-            }
-            Widgets.EndScrollView();
         }
 
         private void AddSelectedBindings(EquipmentDefPreset preset)
@@ -773,8 +731,9 @@ namespace Lilly.EquipmentDefPresetCreator.UI
                     settings.CloneBindings.Add(new EquipmentCloneBinding(preset.Id, sourceName));
             }
 
-            mod.WriteSettings();
             selectedSourceNames.Clear();
+            Messages.Message("복제 대기 목록에 추가했습니다. 모드 옵션 메인 화면에서 복제 설정을 저장하세요.",
+                MessageTypeDefOf.TaskCompletion, false);
         }
 
         private void DeleteCategory(EquipmentPresetCategory category)

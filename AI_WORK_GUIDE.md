@@ -21,6 +21,8 @@
 - 하나의 프리셋을 여러 원본 장비에 재사용한다.
 - 하나의 원본 장비에 서로 다른 프리셋을 적용할 수 있다.
 - Options > Mod Settings의 모드 옵션 기본 화면에 `프리셋 관리`와 `복제 작업` 진입 버튼을 각각 배치한다. 각 버튼은 `EquipmentDefCreatorWindow`를 해당 화면으로 바로 연다. 전체 화면 작업 창 내부에는 탭 전환 버튼을 두지 않는다.
+- 복제 작업 창은 선택한 원본 장비를 복제 대기 목록에 추가하는 역할만 한다. 대기 목록 표시·항목 제거·복제 설정 저장은 ModSettings 기본 화면에 둔다. 선택 원본 목록은 `Widgets.ThingIcon(Rect, ThingDef, ...)`으로 ThingDef 아이콘을 표시한다.
+- 프리셋 관리 화면의 중간 `프리셋 목록` 패널 폭은 이전 계산 폭의 절반(23% → 11.5%, 최소 105px)으로 둔다.
 - 프리셋 편집 화면의 적용 장비 유형 라디오(전체 장비/의류/무기)는 프리셋 이름 입력란보다 위에 표시한다.
 - 최초 개발 범위는 의류와 무기 등 장비류에 한정한다.
 - 복제 Def는 게임 로딩 완료 시점에 등록한다. UI에서 원본-프리셋 연결을 저장하면 다음 게임 시작 때 생성한다.
@@ -29,14 +31,14 @@
 
 | 경로 | 역할 |
 |---|---|
-| `Source/Mod.cs` | ModSettings 진입점, 프리셋 관리/복제 작업 개별 진입 버튼 및 Harmony 초기화 |
+| `Source/Mod.cs` | ModSettings 진입점, 프리셋 관리/복제 작업 개별 진입 버튼, 복제 대기 목록 및 복제 설정 저장 UI, Harmony 초기화 |
 | `Source/Initialization/EquipmentDefPresetBootstrap.cs` | 저장된 연결을 로딩 완료 후 Def 생성기로 전달 |
 | `Source/Settings/EquipmentDefPresetSettings.cs` | 분류, 프리셋, 원본-프리셋 연결 저장 |
 | `Source/Settings/EquipmentPresetModels.cs` | 프리셋·스탯 오버라이드·복제 연결 데이터 |
 | `Source/Generation/EquipmentDefGenerator.cs` | ThingDef 복사, 장비 유형별 오버라이드, shortHash 및 레시피 등록 |
 | `Source/Defs/EquipmentStatFactorsExtension.cs` | Stat Factor 저장 |
 | `Source/Patches/StatWorker_EquipmentFactorsPatch.cs` | 착용 의류와 주 무기의 Factor 적용 |
-| `Source/UI/EquipmentDefCreatorWindow.cs` | 프리셋 관리 및 복제 작업 전체 화면. 생성자 `startInCloneWork` 인자로 시작 화면 선택 |
+| `Source/UI/EquipmentDefCreatorWindow.cs` | 프리셋 관리 및 복제 작업 전체 화면. 생성자 `startInCloneWork` 인자로 시작 화면 선택. 복제 작업 화면은 원본 장비 선택 및 대기 목록 추가만 담당하며 ThingDef 아이콘을 표시한다. |
 
 ## 장비 판별 규칙
 
