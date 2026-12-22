@@ -99,3 +99,5 @@
 ## 완료 시 문서 갱신
 
 기능 또는 구조가 바뀌면 이 문서와 한국어/영어 README를 함께 갱신한다. 공통 Build.bat, 경로, About 버전, CHANGELOG 및 누적 커밋 규칙은 베이스 README.MD를 따른다.
+
+- ThingCategory 설정은 원본 유지/선택 목록 교체 라디오 버튼을 사용한다. 자체 `Lilly_EquipmentPresetCategory` ThingCategoryDef는 Items 하위에 정의하며 일반 목록에서 선택한다.

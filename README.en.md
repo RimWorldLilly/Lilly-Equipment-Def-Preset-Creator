@@ -62,7 +62,7 @@ When replacement is disabled, the source list is inherited. When enabled, only c
 
 All crafting-related values are stored **per equipment preset**, not in global mod options. Duplicating a preset copies these settings too.
 
-- **ThingCategoryDef**: inherit the source categories or replace them with the preset's selected categories.
+- **ThingCategoryDef**: choose via radio buttons to inherit source categories or replace them with selected categories, including the built-in `Lilly_EquipmentPresetCategory` (Lilly equipment presets).
 - **Crafting costs**: inherit the source costList or specify multiple materials with an independent quantity for each. An explicitly overridden empty list means zero material cost.
 - **Work amount**: inherit the source recipeMaker.workAmount or set a positive integer. This only applies when the source has a recipeMaker.
 - **Stuff count**: inherit costStuffCount or set a non-negative integer. If difficulty-specific costs exist, the same count is applied there too.

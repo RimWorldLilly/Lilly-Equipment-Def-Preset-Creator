@@ -528,10 +528,13 @@ namespace Lilly.EquipmentDefPresetCreator.UI
         private void DrawThingCategorySettings(EquipmentDefPreset preset, float width, ref float y)
         {
             Section("Thing Categories", width, ref y);
-            Rect toggleRect = new Rect(0f, y, width, 24f);
-            DrawCheckboxWithLabel(toggleRect, "ThingCategory 목록을 직접 교체", ref preset.OverrideThingCategories);
-            TooltipHandler.TipRegion(toggleRect,
-                "켜면 원본 ThingCategoryDef 목록 대신 아래에서 선택한 카테고리만 사용합니다. 끄면 원본 목록을 유지합니다.");
+            Rect inheritRect = new Rect(0f, y, width, 24f);
+            if (DrawRadioButtonWithLabel(inheritRect, "원본 ThingCategory 목록 유지", !preset.OverrideThingCategories))
+                preset.OverrideThingCategories = false;
+            y += 26f;
+            Rect replaceRect = new Rect(0f, y, width, 24f);
+            if (DrawRadioButtonWithLabel(replaceRect, "선택한 ThingCategory 목록으로 교체", preset.OverrideThingCategories))
+                preset.OverrideThingCategories = true;
             y += 26f;
 
             if (preset.OverrideThingCategories)
