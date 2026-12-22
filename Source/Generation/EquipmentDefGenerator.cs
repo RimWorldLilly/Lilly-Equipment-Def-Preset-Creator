@@ -713,6 +713,14 @@ namespace Lilly.EquipmentDefPresetCreator.Generation
                 }
             }
 
+            // A zero stuff count means the product is not made from Stuff at all.
+            // BuildableDef.MadeFromStuff is determined by stuffCategories, not CostStuffCount.
+            if (preset.OverrideCostStuffCount && preset.CostStuffCount == 0)
+            {
+                clone.stuffCategories = new List<StuffCategoryDef>();
+                clone.stuffCategorySummary = null;
+            }
+
             switch (preset.RecipeUserMode)
             {
                 case EquipmentRecipeUserMode.None:
@@ -955,11 +963,103 @@ namespace Lilly.EquipmentDefPresetCreator.Generation
 
             if (entry.Clone.recipeMaker == null && matchingRecipes.Count == 0)
             {
-                Log.Warning("[Lilly Equipment Def Preset Creator] 원본 장비의 결과물 RecipeDef를 찾지 못했습니다. "
-                    + "해당 장비를 결과물로 등록한 RecipeDef가 있는지 확인하세요: " + entry.Source.defName);
+                // No original RecipeDef exists. Add/Replace explicitly means the user wants
+                // this item to be craftable on the selected worktables, so synthesize a maker
+                // from the cloned ThingDef's current cost/stuff settings and let RimWorld build
+                // the implied RecipeDef in its normal way.
+                if (entry.Preset.RecipeUserMode == EquipmentRecipeUserMode.Add
+                    || entry.Preset.RecipeUserMode == EquipmentRecipeUserMode.Replace)
+                {
+                    generatedCount += GenerateFallbackRecipeDef(entry, usedRecipeHashes);
+                }
+                else
+                {
+                    Log.Warning("[Lilly Equipment Def Preset Creator] 원본 제작 레시피가 없고 제작대 추가/교체도 선택되지 않아 기본 레시피를 만들지 않았습니다: "
+                        + entry.Source.defName);
+                }
             }
 
             return generatedCount;
+        }
+
+        private static int GenerateFallbackRecipeDef(
+            GeneratedEquipmentEntry entry,
+            HashSet<ushort> usedRecipeHashes)
+        {
+            var selectedWorkTables = new List<ThingDef>();
+            foreach (string defName in entry.Preset.RecipeUserDefNames ?? Enumerable.Empty<string>())
+            {
+                ThingDef workTable = DefDatabase<ThingDef>.GetNamedSilentFail(defName);
+                if (workTable != null && workTable.IsWorkTable && !selectedWorkTables.Contains(workTable))
+                    selectedWorkTables.Add(workTable);
+            }
+
+            if (selectedWorkTables.Count == 0)
+            {
+                Log.Warning("[Lilly Equipment Def Preset Creator] 원본 레시피가 없어 기본 레시피를 만들 수 없습니다. "
+                    + "유효한 제작대를 선택하세요: " + entry.Source.defName);
+                return 0;
+            }
+
+            ThingDef clone = entry.Clone;
+            float workAmount = entry.Preset.OverrideRecipeWorkAmount
+                ? Math.Max(1, entry.Preset.RecipeWorkAmount)
+                : -1f;
+
+            clone.recipeMaker = new RecipeMakerProperties
+            {
+                productCount = 1,
+                targetCountAdjustment = 1,
+                workAmount = workAmount,
+                workSkill = SkillDefOf.Crafting,
+                requiredGiverWorkType = WorkTypeDefOf.Crafting,
+                useIngredientsForColor = true,
+                recipeUsers = selectedWorkTables
+            };
+
+            string expectedRecipeName = "Make_" + clone.defName;
+            RecipeDef generatedRecipe = RecipeDefGenerator.ImpliedRecipeDefs()
+                .FirstOrDefault(recipe => recipe != null
+                    && recipe.defName == expectedRecipeName
+                    && recipe.products != null
+                    && recipe.products.Any(product => product != null && product.thingDef == clone));
+
+            if (generatedRecipe == null)
+            {
+                clone.recipeMaker = null;
+                Log.Error("[Lilly Equipment Def Preset Creator] 복제 장비의 기본 RecipeDef 생성에 실패했습니다: "
+                    + clone.defName);
+                return 0;
+            }
+
+            if (DefDatabase<RecipeDef>.GetNamedSilentFail(generatedRecipe.defName) != null)
+            {
+                Log.Warning("[Lilly Equipment Def Preset Creator] 기본 레시피 DefName이 이미 존재합니다: "
+                    + generatedRecipe.defName);
+                return 0;
+            }
+
+            try
+            {
+                generatedRecipe.shortHash = CreateUniqueShortHash(generatedRecipe.defName, usedRecipeHashes);
+                DefGenerator.AddImpliedDef<RecipeDef>(generatedRecipe);
+                generatedRecipe.ResolveReferences();
+                generatedRecipe.PostSetIndices();
+
+                string users = string.Join(", ", selectedWorkTables.Select(table => table.defName));
+                Log.Message("[Lilly Equipment Def Preset Creator] 기본 제작 레시피 생성: "
+                    + clone.defName + " -> " + generatedRecipe.defName
+                    + " / 작업대: " + users
+                    + " / 재료: " + generatedRecipe.ingredients.Count);
+                return 1;
+            }
+            catch (Exception ex)
+            {
+                clone.recipeMaker = null;
+                Log.Error("[Lilly Equipment Def Preset Creator] 기본 제작 레시피 등록 실패: "
+                    + generatedRecipe.defName + "\\n" + ex);
+                return 0;
+            }
         }
 
         private static bool IsImpliedRecipeFor(RecipeDef recipe, ThingDef source)

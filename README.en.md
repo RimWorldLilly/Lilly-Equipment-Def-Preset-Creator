@@ -71,8 +71,8 @@ All crafting-related values are stored **per equipment preset**, not in global m
 
 - **ThingCategoryDef**: each preset has three radio-button modes: keep the source categories, replace them with the checked ThingCategoryDef list, or assign the generated equipment to the dedicated `Lilly_EquipmentPresetCategory` category.
 - **Crafting costs**: inherit the source costList or specify multiple materials with an independent quantity for each. The candidate picker shows the ThingCategoryDef hierarchy on the left and materials for the selected category on the right. An explicitly overridden empty list means zero material cost.
-- **Work amount**: inherit the source recipeMaker.workAmount or set a positive integer. This only applies when the source has a recipeMaker.
-- **Stuff count**: inherit costStuffCount or set a non-negative integer. If difficulty-specific costs exist, the same count is applied there too.
+- **Work amount**: inherit the source recipeMaker.workAmount or set a positive integer. If the source has no recipe at all, choosing Add or Replace in Recipe Worktables creates a basic recipe using the generated equipment's crafting settings and the selected worktables.
+- **Stuff count**: inherit costStuffCount or set a non-negative integer. Setting it to 0 removes the Stuff requirement entirely by clearing the generated Def's stuff categories. If difficulty-specific costs exist, the same count is applied there too.
 - **Stuff categories**: inherit stuffCategories or replace them with selected StuffCategoryDefs. An explicitly overridden empty list disallows Stuff ingredients.
 - **Recipe worktables**: a dedicated `Recipe Worktables` tab lets you keep the source list, add selected worktables, replace it with selected worktables, or disable automatic recipe generation. Worktable selection uses the same source-mod/value split pane.
 - **Dedicated worktable**: a 1×1 `Lilly Equipment Table` is added to the Production menu and registered for both apparel and weapon bill work givers. It is selected by default for new presets and for existing presets whose worktable selection is empty; explicit existing selections are preserved.
@@ -99,7 +99,7 @@ Melee Tool overrides apply to every copied Tool. Ranged Verb overrides apply to 
 - Existing DefNames are never overwritten; collisions are logged and skipped.
 - Missing source Defs or StatDefs are skipped.
 - Generated Defs are registered after loading completes. At the next game start, the generator reads each preset's saved source equipment list directly. On upgrade, only entries that were actually in the old pending queue are migrated as active targets; checked-but-not-queued sources are not unexpectedly generated.
-- Both implied recipes generated from `ThingDef.recipeMaker` and explicitly-authored `RecipeDef` entries whose products include the source equipment are cloned. The generated recipe replaces only the source product with the cloned equipment and preserves ingredients, filters, skill/research requirements, and other outputs. The preset's keep/add/replace/disable worktable mode is applied to both recipe types.
+- Both implied recipes generated from `ThingDef.recipeMaker` and explicitly-authored `RecipeDef` entries whose products include the source equipment are cloned. The generated recipe replaces only the source product with the cloned equipment and preserves ingredients, filters, skill/research requirements, and other outputs. The preset's keep/add/replace/disable worktable mode is applied to both recipe types. If neither kind exists, Add or Replace creates a basic RecipeDef from the generated equipment's crafting costs, Stuff settings, and work amount, then assigns the selected worktables.
 
 ## Initial-release limitations
 

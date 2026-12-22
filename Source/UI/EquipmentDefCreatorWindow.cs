@@ -800,12 +800,12 @@ namespace Lilly.EquipmentDefPresetCreator.UI
             Section("제작 작업량", width, ref y);
             DrawIntOverride("작업량 직접 설정", ref preset.OverrideRecipeWorkAmount,
                 ref preset.RecipeWorkAmount, width, ref y,
-                "RecipeMakerProperties.workAmount에 적용합니다. 원본 장비에 recipeMaker가 없으면 적용할 레시피도 없습니다.");
+                "원본 recipeMaker가 있으면 해당 제작 작업량에 적용합니다. 원본 레시피가 없더라도 제작대 추가/교체를 선택하면 이 작업량으로 기본 레시피를 생성합니다.");
 
             Section("Stuff 설정", width, ref y);
             DrawNonNegativeIntOverride("costStuffCount 직접 설정", ref preset.OverrideCostStuffCount,
                 ref preset.CostStuffCount, width, ref y,
-                "Stuff 재료를 사용하는 장비의 기본 필요 수량입니다. 0도 설정할 수 있습니다. 난이도별 비용이 있으면 그 값에도 적용합니다.");
+                "Stuff 재료를 사용하는 장비의 기본 필요 수량입니다. 0으로 설정하면 Stuff 재료 요구 자체를 제거합니다. 난이도별 비용이 있으면 그 값에도 적용합니다.");
 
             Rect stuffToggle = new Rect(0f, y, width, 24f);
             DrawCheckboxWithLabel(stuffToggle, "stuffCategories 직접 설정", ref preset.OverrideStuffCategories);
