@@ -38,9 +38,10 @@ namespace Lilly.EquipmentDefPresetCreator.UI
         private string apparelLayerManualInput = "";
         private readonly HashSet<string> selectedSourceNames = new HashSet<string>(StringComparer.Ordinal);
 
-        public EquipmentDefCreatorWindow(EquipmentDefPresetCreatorMod mod)
+        public EquipmentDefCreatorWindow(EquipmentDefPresetCreatorMod mod, bool startInCloneWork = false)
         {
             this.mod = mod;
+            tab = startInCloneWork ? MainTab.CloneWork : MainTab.Presets;
             settings = mod.Settings;
             settings.EnsureDefaults();
             selectedCategoryId = settings.Categories.FirstOrDefault()?.Id;
@@ -84,14 +85,10 @@ namespace Lilly.EquipmentDefPresetCreator.UI
 
         private void DrawHeader(Rect rect)
         {
-            Widgets.Label(new Rect(rect.x, rect.y, rect.width * 0.55f, 30f),
-                "Lilly 장비 Def 프리셋 제작기");
-            float w = 130f;
-            float x = rect.xMax - w * 2f - 8f;
-            if (Widgets.ButtonText(new Rect(x, rect.y, w, 28f), "프리셋 관리"))
-                tab = MainTab.Presets;
-            if (Widgets.ButtonText(new Rect(x + w + 8f, rect.y, w, 28f), "복제 작업"))
-                tab = MainTab.CloneWork;
+            Widgets.Label(new Rect(rect.x, rect.y, rect.width, 30f),
+                tab == MainTab.CloneWork
+                    ? "Lilly 장비 Def 프리셋 제작기 · 복제 작업"
+                    : "Lilly 장비 Def 프리셋 제작기 · 프리셋 관리");
         }
 
         private void DrawPresetManager(Rect rect)

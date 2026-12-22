@@ -34,12 +34,19 @@ namespace Lilly.EquipmentDefPresetCreator
 
         public override void DoSettingsWindowContents(Rect inRect)
         {
-            Rect button = new Rect(inRect.x, inRect.y, inRect.width, 36f);
-            if (Widgets.ButtonText(button, "장비 Def 프리셋 제작기 열기"))
-                Find.WindowStack.Add(new EquipmentDefCreatorWindow(this));
+            const float gap = 8f;
+            float buttonWidth = (inRect.width - gap) / 2f;
+            Rect presetButton = new Rect(inRect.x, inRect.y, buttonWidth, 36f);
+            Rect cloneButton = new Rect(presetButton.xMax + gap, inRect.y, buttonWidth, 36f);
 
-            Widgets.Label(new Rect(inRect.x, button.yMax + 8f, inRect.width, 55f),
-                "의류와 무기 ThingDef를 프리셋으로 복제합니다. 설정과 원본-프리셋 연결은 저장되며, 새 복제 Def는 게임을 다시 시작할 때 등록됩니다.");
+            if (Widgets.ButtonText(presetButton, "프리셋 관리"))
+                Find.WindowStack.Add(new EquipmentDefCreatorWindow(this, false));
+
+            if (Widgets.ButtonText(cloneButton, "복제 작업"))
+                Find.WindowStack.Add(new EquipmentDefCreatorWindow(this, true));
+
+            Widgets.Label(new Rect(inRect.x, presetButton.yMax + 8f, inRect.width, 55f),
+                "프리셋 관리와 복제 작업을 각각 열 수 있습니다. 의류와 무기 ThingDef를 프리셋으로 복제하며, 새 복제 Def는 게임을 다시 시작할 때 등록됩니다.");
         }
     }
 }
