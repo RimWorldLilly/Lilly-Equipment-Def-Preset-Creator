@@ -632,7 +632,7 @@ namespace Lilly.EquipmentDefPresetCreator.UI
             TooltipHandler.TipRegion(toggle, "켜면 생성 의류가 가리는 신체 부위 그룹을 선택 목록으로 교체합니다. 끄면 원본 설정을 유지합니다.");
             y += 26f;
             DrawDefList("BodyPartGroupDef", preset.BodyPartGroupDefNames,
-                DefDatabase<BodyPartGroupDef>.AllDefsForReading, ref bodyPartGroupSearch, width, ref y);
+                DefDatabase<BodyPartGroupDef>.AllDefsListForReading, ref bodyPartGroupSearch, width, ref y);
         }
 
         private void DrawApparelLayerSettings(EquipmentDefPreset preset, float width, ref float y)
@@ -643,7 +643,7 @@ namespace Lilly.EquipmentDefPresetCreator.UI
             TooltipHandler.TipRegion(toggle, "켜면 생성 의류의 ApparelLayerDef 목록을 선택 항목으로 교체합니다. 끄면 원본 레이어를 유지합니다.");
             y += 26f;
             DrawDefList("ApparelLayerDef", preset.ApparelLayerDefNames,
-                DefDatabase<ApparelLayerDef>.AllDefsForReading, ref apparelLayerSearch, width, ref y);
+                DefDatabase<ApparelLayerDef>.AllDefsListForReading, ref apparelLayerSearch, width, ref y);
             DrawManualDefNameEntry("ApparelLayerDefName 직접 추가", preset.ApparelLayerDefNames,
                 ref apparelLayerManualInput, width, ref y);
         }
@@ -813,7 +813,7 @@ namespace Lilly.EquipmentDefPresetCreator.UI
             y += 26f;
             if (preset.OverrideStuffCategories)
                 DrawDefList("StuffCategoryDef", preset.StuffCategoryDefNames,
-                    DefDatabase<StuffCategoryDef>.AllDefsForReading, ref stuffCategorySearch, width, ref y);
+                    DefDatabase<StuffCategoryDef>.AllDefsListForReading, ref stuffCategorySearch, width, ref y);
         }
 
         private void DrawRecipeWorktableSettings(EquipmentDefPreset preset, float width, ref float y)
@@ -823,7 +823,7 @@ namespace Lilly.EquipmentDefPresetCreator.UI
             if (preset.RecipeUserMode == EquipmentRecipeUserMode.Add
                 || preset.RecipeUserMode == EquipmentRecipeUserMode.Replace)
                 DrawDefList("사용할 제작대", preset.RecipeUserDefNames,
-                    DefDatabase<ThingDef>.AllDefsForReading.Where(def => def != null && def.IsWorkTable),
+                    DefDatabase<ThingDef>.AllDefsListForReading.Where(def => def != null && def.IsWorkTable),
                     ref recipeWorkTableSearch, width, ref y);
             else if (preset.RecipeUserMode == EquipmentRecipeUserMode.None)
             {
@@ -913,7 +913,7 @@ namespace Lilly.EquipmentDefPresetCreator.UI
             var availableNames = new HashSet<string>(available.Select(def => def.defName), StringComparer.Ordinal);
             string search = (craftingMaterialSearch ?? string.Empty).Trim();
 
-            List<ThingCategoryDef> categories = DefDatabase<ThingCategoryDef>.AllDefsForReading
+            List<ThingCategoryDef> categories = DefDatabase<ThingCategoryDef>.AllDefsListForReading
                 .Where(def => def != null).OrderBy(def => def.defName, StringComparer.Ordinal).ToList();
             var visited = new HashSet<string>(StringComparer.Ordinal);
             var roots = new List<CraftingMaterialCategoryNode>();
