@@ -1,3 +1,6 @@
+v1.10.32
+- [빌드] GitHub Actions에서 컴파일한 DLL을 Assemblies 폴더에 커밋
+
 v1.10.31
 - [추가] ThingCategory 설정에 `Lilly_EquipmentPresetCategory` 전용 카테고리 모드 추가
 - [개선] 원본 유지 / 기존 체크 목록 교체 / 자체 카테고리 사용의 3가지 라디오 모드로 분리
