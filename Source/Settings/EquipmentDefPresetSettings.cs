@@ -76,6 +76,26 @@ namespace Lilly.EquipmentDefPresetCreator.Settings
                     preset.CategoryId = Categories[0].Id;
             }
 
+            // Migrate legacy named source-equipment lists into the new CloneTargets tab templates.
+            foreach (EquipmentSelectionListPreset legacy in SelectionListPresets)
+            {
+                if (PresetTabPresets.Any(item =>
+                    string.Equals(item.TabType, "CloneTargets", StringComparison.Ordinal)
+                    && string.Equals(item.Name, legacy.Name, StringComparison.OrdinalIgnoreCase)))
+                    continue;
+
+                var snapshot = new EquipmentDefPreset(Categories[0].Id, legacy.Name, EquipmentPresetTarget.AnyEquipment)
+                {
+                    SelectedSourceDefNames = new List<string>(legacy.SourceDefNames ?? new List<string>())
+                };
+                PresetTabPresets.Add(new EquipmentPresetTabPreset
+                {
+                    TabType = "CloneTargets",
+                    Name = legacy.Name,
+                    Snapshot = snapshot
+                });
+            }
+
             var seen = new HashSet<string>(StringComparer.Ordinal);
             CloneBindings = CloneBindings
                 .Where(x => seen.Add(x.PresetId + "\n" + x.SourceDefName)).ToList();

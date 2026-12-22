@@ -2304,7 +2304,7 @@ namespace Lilly.EquipmentDefPresetCreator.UI
 
             if (preset == null)
             {
-                Widgets.Label(new Rect(inner.x, inner.y + 30f, inner.width, 30f), "왼쪽 목록에서 프리셋을 선택하세요.");
+                Widgets.Label(new Rect(inner.x, inner.y + 30f, inner.width, 30f), "프리셋을 먼저 선택하세요.");
                 return;
             }
 
