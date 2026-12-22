@@ -100,4 +100,4 @@
 
 기능 또는 구조가 바뀌면 이 문서와 한국어/영어 README를 함께 갱신한다. 공통 Build.bat, 경로, About 버전, CHANGELOG 및 누적 커밋 규칙은 베이스 README.MD를 따른다.
 
-- ThingCategory 설정은 원본 유지/선택 목록 교체 라디오 버튼을 사용한다. 자체 `Lilly_EquipmentPresetCategory` ThingCategoryDef는 Items 하위에 정의하며 일반 목록에서 선택한다.
+- ThingCategory 설정은 프리셋별 3가지 라디오 모드를 사용한다: 원본 목록 유지, 기존 체크 목록으로 교체, `Lilly_EquipmentPresetCategory` 자체 카테고리로 교체. 기존 저장 데이터의 `OverrideThingCategories` bool은 그대로 읽어 선택 목록 모드를 보존하고, 자체 카테고리 모드는 별도 `UseLillyEquipmentPresetCategory` 값으로 저장한다. 세 번째 모드는 생성 Def의 `thingCategories`를 `Lilly_EquipmentPresetCategory` 하나로 지정하며, 자체 ThingCategoryDef는 XML에서 Items 하위로 정의한다.

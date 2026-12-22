@@ -528,16 +528,36 @@ namespace Lilly.EquipmentDefPresetCreator.UI
         private void DrawThingCategorySettings(EquipmentDefPreset preset, float width, ref float y)
         {
             Section("Thing Categories", width, ref y);
+
             Rect inheritRect = new Rect(0f, y, width, 24f);
-            if (DrawRadioButtonWithLabel(inheritRect, "원본 ThingCategory 목록 유지", !preset.OverrideThingCategories))
+            if (DrawRadioButtonWithLabel(inheritRect, "원본 ThingCategory 목록 유지",
+                !preset.OverrideThingCategories && !preset.UseLillyEquipmentPresetCategory))
+            {
                 preset.OverrideThingCategories = false;
-            y += 26f;
-            Rect replaceRect = new Rect(0f, y, width, 24f);
-            if (DrawRadioButtonWithLabel(replaceRect, "선택한 ThingCategory 목록으로 교체", preset.OverrideThingCategories))
-                preset.OverrideThingCategories = true;
+                preset.UseLillyEquipmentPresetCategory = false;
+            }
             y += 26f;
 
-            if (preset.OverrideThingCategories)
+            Rect replaceRect = new Rect(0f, y, width, 24f);
+            if (DrawRadioButtonWithLabel(replaceRect, "선택한 ThingCategory 목록으로 교체",
+                preset.OverrideThingCategories && !preset.UseLillyEquipmentPresetCategory))
+            {
+                preset.OverrideThingCategories = true;
+                preset.UseLillyEquipmentPresetCategory = false;
+            }
+            y += 26f;
+
+            Rect ownCategoryRect = new Rect(0f, y, width, 24f);
+            if (DrawRadioButtonWithLabel(ownCategoryRect,
+                "Lilly_EquipmentPresetCategory 자체 카테고리 사용",
+                preset.UseLillyEquipmentPresetCategory))
+            {
+                preset.OverrideThingCategories = false;
+                preset.UseLillyEquipmentPresetCategory = true;
+            }
+            y += 26f;
+
+            if (preset.OverrideThingCategories && !preset.UseLillyEquipmentPresetCategory)
                 DrawDefList("ThingCategoryDef", preset.ThingCategoryDefNames,
                     DefDatabase<ThingCategoryDef>.AllDefsListForReading,
                     ref thingCategorySearch, width, ref y);
@@ -2658,6 +2678,7 @@ namespace Lilly.EquipmentDefPresetCreator.UI
                 OverrideStackLimit = p.OverrideStackLimit,
                 StackLimit = p.StackLimit,
                 OverrideThingCategories = p.OverrideThingCategories,
+                UseLillyEquipmentPresetCategory = p.UseLillyEquipmentPresetCategory,
                 ThingCategoryDefNames = new List<string>(p.ThingCategoryDefNames ?? new List<string>()),
                 OverrideCraftingCosts = p.OverrideCraftingCosts,
                 CraftingCosts = CloneCraftingCosts(p.CraftingCosts),

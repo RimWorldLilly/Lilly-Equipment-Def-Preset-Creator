@@ -130,6 +130,7 @@ namespace Lilly.EquipmentDefPresetCreator.Settings
 
         // Crafting and category overrides are stored independently per preset.
         public bool OverrideThingCategories;
+        public bool UseLillyEquipmentPresetCategory;
         public List<string> ThingCategoryDefNames = new List<string>();
         public bool OverrideCraftingCosts;
         public List<EquipmentCraftingCost> CraftingCosts = new List<EquipmentCraftingCost>();
@@ -205,6 +206,8 @@ namespace Lilly.EquipmentDefPresetCreator.Settings
             BodyPartGroupDefNames ??= new List<string>();
             ApparelLayerDefNames ??= new List<string>();
             ThingCategoryDefNames ??= new List<string>();
+            if (UseLillyEquipmentPresetCategory)
+                OverrideThingCategories = false;
             CraftingCosts ??= new List<EquipmentCraftingCost>();
             CraftingCosts.RemoveAll(entry => entry == null || string.IsNullOrWhiteSpace(entry.ThingDefName));
             foreach (EquipmentCraftingCost entry in CraftingCosts)
@@ -250,6 +253,7 @@ namespace Lilly.EquipmentDefPresetCreator.Settings
             Scribe_Values.Look(ref OverrideStackLimit, "overrideStackLimit", false);
             Scribe_Values.Look(ref StackLimit, "stackLimit", 1);
             Scribe_Values.Look(ref OverrideThingCategories, "overrideThingCategories", false);
+            Scribe_Values.Look(ref UseLillyEquipmentPresetCategory, "useLillyEquipmentPresetCategory", false);
             Scribe_Collections.Look(ref ThingCategoryDefNames, "thingCategoryDefNames", LookMode.Value);
             Scribe_Values.Look(ref OverrideCraftingCosts, "overrideCraftingCosts", false);
             Scribe_Collections.Look(ref CraftingCosts, "craftingCosts", LookMode.Deep);

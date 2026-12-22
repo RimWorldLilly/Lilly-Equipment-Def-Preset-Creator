@@ -395,7 +395,21 @@ namespace Lilly.EquipmentDefPresetCreator.Generation
 
         private static void ApplyPresetCategoryAndCraftingSettings(ThingDef clone, EquipmentDefPreset preset)
         {
-            if (preset.OverrideThingCategories)
+            if (preset.UseLillyEquipmentPresetCategory)
+            {
+                ThingCategoryDef ownCategory =
+                    DefDatabase<ThingCategoryDef>.GetNamedSilentFail("Lilly_EquipmentPresetCategory");
+                if (ownCategory != null)
+                {
+                    clone.thingCategories = new List<ThingCategoryDef> { ownCategory };
+                }
+                else
+                {
+                    Log.Error("[Lilly Equipment Def Preset Creator] 자체 ThingCategoryDef를 찾지 못했습니다: "
+                        + "Lilly_EquipmentPresetCategory (" + clone.defName + "). 원본 카테고리를 유지합니다.");
+                }
+            }
+            else if (preset.OverrideThingCategories)
             {
                 var categories = new List<ThingCategoryDef>();
                 foreach (string defName in preset.ThingCategoryDefNames ?? Enumerable.Empty<string>())
