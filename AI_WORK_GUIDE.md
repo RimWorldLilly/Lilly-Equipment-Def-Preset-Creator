@@ -51,10 +51,10 @@
 
 - 비활성 오버라이드는 원본 값을 유지한다.
 - Stat Bases는 `ThingDef.statBases`, Stat Offsets는 `ThingDef.equippedStatOffsets`에 적용한다.
-- `+ StatDef` 선택창은 StatDef를 `StatCategoryDef`별로 그룹화한 카탈로그로 표시한다. 카테고리를 선택하면 해당 분류의 스탯 목록을 열며, 이미 해당 프리셋 목록에 추가된 StatDef는 선택 항목에서 제외한다.
+- `+ StatDef` 선택창은 StatDef를 `StatCategoryDef`별로 그룹화한 카탈로그로 표시한다. 카테고리를 선택하면 해당 분류의 스탯 목록을 열며, 이미 해당 프리셋 목록에 추가된 StatDef는 선택 항목에서 제외한다. 태그와 Def 목록 편집은 자유 입력 대신 검색 가능한 체크박스 다중 선택 UI를 사용한다.
 - Stat Factors는 `EquipmentStatFactorsExtension`에 저장하고 Harmony postfix에서 착용 의류 및 주 무기에 적용한다.
-- Trade Tags는 추가 또는 전체 교체를 지원한다.
-- Apparel Tags, BodyPartGroups, Apparel Layers는 대응하는 Replace 옵션이 켜진 경우 목록 전체를 교체한다.
+- Trade Tags는 현재 게임의 ThingDef.tradeTags에서 수집한 고유 태그를 검색·체크박스 다중 선택한다. 선택된 목록은 Replace 옵션에 따라 전체 교체된다. 기존 저장값은 현재 Def에서 수집되지 않더라도 선택 목록에 유지한다.
+- Apparel Tags는 ThingDef.apparel.tags에서 수집한 고유 태그를 검색·체크박스 다중 선택한다. BodyPartGroupDef 및 ApparelLayerDef도 등록된 Def 목록을 검색·체크박스로 다중 선택한다. 필터 검색은 선택 상태를 지우지 않으며, 기존 저장값은 후보 목록에 합쳐 유지한다. 각 대응 Replace 옵션이 켜진 경우 선택 목록 전체로 교체한다.
 - 무기 Tool 수치는 복사된 모든 Tool에 적용한다.
 - 원거리 Verb 수치는 `VerbProperties.IsMeleeAttack == false`인 복사본에 적용한다.
 - 생성 DefName은 프리셋 접두사 + 원본 defName이다. ASCII 영문자, 숫자, 밑줄 외 문자를 제거한다.

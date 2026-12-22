@@ -34,17 +34,17 @@ One source equipment Def can be linked to multiple presets. Use different DefNam
 - Stack limit
 - Stat Bases / Stat Factors / Stat Offsets
 - Clicking `+ StatDef` opens a catalog grouped by StatCategoryDef. Choose a category to browse its StatDefs; entries already added to that list are hidden.
-- Trade Tags (append or replace)
+- Trade Tags: search and multi-select tags already present on equipment Defs; apply the selected set with the replace option.
 
 Stat Factors are applied by a Harmony patch to worn apparel and the pawn's primary weapon. Negative values follow the relevant StatDef's `applyFactorsIfNegative` setting.
 
 ## Apparel settings
 
-- Replace Apparel Tags
-- Replace Covered Body Parts
-- Replace Apparel Layers
+- Apparel Tags: search and multi-select tags already present on apparel Defs, then replace the list.
+- Covered Body Parts: search and multi-select registered BodyPartGroupDefs.
+- Apparel Layers: search and multi-select registered ApparelLayerDefs.
 
-When a replacement option is disabled, the source list is inherited. When enabled, the preset list replaces the source list. Empty replacement lists are supported.
+When replacement is disabled, the source list is inherited. When enabled, only checked entries replace the source list. Search narrows the visible choices without clearing selections outside the filter. Previously saved values remain visible even if no current Def advertises them.
 
 ## Weapon settings
 

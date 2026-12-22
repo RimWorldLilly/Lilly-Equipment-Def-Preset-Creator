@@ -34,17 +34,17 @@ RimWorld 1.7용 장비 Def 프리셋 제작기입니다. 기존 `Lilly-Apparel-S
 - 최대 중첩 수
 - Stat Bases / Stat Factors / Stat Offsets
 - `+ StatDef`를 누르면 StatCategoryDef별 카탈로그가 먼저 열리고, 분류를 고르면 해당 분류의 StatDef 목록에서 항목을 추가합니다. 이미 추가한 StatDef는 목록에서 제외됩니다.
-- Trade Tags 추가 또는 전체 교체
+- Trade Tags는 게임 내 장비 Def에 이미 등록된 태그를 검색하고 체크박스로 여러 개 선택합니다. 선택 목록은 전체 교체 옵션으로 적용합니다.
 
 Stat Factor는 Harmony 패치로 착용 의류와 폰의 주 무기에 적용합니다. 음수 값 처리 여부는 해당 StatDef의 `applyFactorsIfNegative` 설정을 따릅니다.
 
 ## 의류 전용 설정
 
-- Apparel Tags 교체
-- Covered Body Parts 교체
-- Apparel Layers 교체
+- Apparel Tags는 게임 내 의류 Def에 이미 등록된 태그를 검색하고 체크박스로 여러 개 선택해 교체
+- Covered Body Parts는 등록된 BodyPartGroupDef 목록에서 검색·다중 체크해 교체
+- Apparel Layers는 등록된 ApparelLayerDef 목록에서 검색·다중 체크해 교체
 
-목록 교체를 끄면 원본 목록을 상속하고, 켜면 프리셋 목록으로 대체합니다. 빈 목록도 의도적으로 설정할 수 있습니다.
+목록 교체를 끄면 원본 목록을 상속하고, 켜면 체크한 항목만 프리셋 목록으로 대체합니다. 검색으로 항목을 좁힌 뒤 여러 개를 선택할 수 있으며, 선택하지 않은 항목은 해제됩니다. 기존 저장 데이터에만 남아 있는 태그도 목록에 표시됩니다.
 
 ## 무기 전용 설정
 

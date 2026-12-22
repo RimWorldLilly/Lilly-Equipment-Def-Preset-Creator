@@ -1,3 +1,8 @@
+v1.1.6
+- [개선] Trade Tags 및 Apparel Tags를 게임에 존재하는 태그 검색·체크박스 다중 선택 방식으로 변경
+- [개선] BodyPartGroupDef와 ApparelLayerDef를 검색 가능한 체크박스 다중 선택 목록으로 변경
+- [UI] 태그·Def 목록에서 자유 입력 대신 기존 항목을 확인하고 여러 개 선택하도록 개선
+
 v1.0.5
 - [UI] 프리셋 적용 유형 라디오 버튼을 프리셋 이름 입력란 위로 이동
 - [개선] StatDef 추가 메뉴를 StatCategoryDef별 계층형 카탈로그로 변경

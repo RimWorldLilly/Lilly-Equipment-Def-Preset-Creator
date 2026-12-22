@@ -31,8 +31,10 @@ namespace Lilly.EquipmentDefPresetCreator.UI
         private string categoryRenameBuffer = "";
         private string presetSearch = "";
         private string sourceSearch = "";
-        private string newTradeTag = "";
-        private string newApparelTag = "";
+        private string tradeTagSearch = "";
+        private string apparelTagSearch = "";
+        private string bodyPartGroupSearch = "";
+        private string apparelLayerSearch = "";
         private readonly HashSet<string> selectedSourceNames = new HashSet<string>(StringComparer.Ordinal);
 
         public EquipmentDefCreatorWindow(EquipmentDefPresetCreatorMod mod)
@@ -245,7 +247,7 @@ namespace Lilly.EquipmentDefPresetCreator.UI
                 mod.WriteSettings();
 
             Rect scroll = new Rect(inner.x, inner.y + 30f, inner.width, inner.height - 66f);
-            Rect view = new Rect(0f, 0f, scroll.width - 18f, 1600f);
+            Rect view = new Rect(0f, 0f, scroll.width - 18f, 6000f);
             Widgets.BeginScrollView(scroll, ref editorScroll, view);
             float y = 0f;
             float width = view.width;
@@ -276,7 +278,11 @@ namespace Lilly.EquipmentDefPresetCreator.UI
             Widgets.CheckboxLabeled(new Rect(0f, y, width, 24f),
                 "Trade Tags를 아래 목록으로 교체", ref preset.ReplaceTradeTags);
             y += 26f;
-            DrawStringList("Trade Tags", preset.TradeTags, ref newTradeTag, width, ref y);
+            DrawStringList("Trade Tags", preset.TradeTags,
+                DefDatabase<ThingDef>.AllDefsListForReading
+                    .Where(def => def.tradeTags != null)
+                    .SelectMany(def => def.tradeTags),
+                ref tradeTagSearch, width, ref y);
 
             if (preset.Target != EquipmentPresetTarget.Weapon)
             {
@@ -284,19 +290,25 @@ namespace Lilly.EquipmentDefPresetCreator.UI
                 Widgets.CheckboxLabeled(new Rect(0f, y, width, 24f),
                     "Apparel Tags 교체", ref preset.ReplaceApparelTags);
                 y += 26f;
-                DrawStringList("Apparel Tags", preset.ApparelTags, ref newApparelTag, width, ref y);
+                DrawStringList("Apparel Tags", preset.ApparelTags,
+                    DefDatabase<ThingDef>.AllDefsListForReading
+                        .Where(def => def.apparel?.tags != null)
+                        .SelectMany(def => def.apparel.tags),
+                    ref apparelTagSearch, width, ref y);
 
                 Widgets.CheckboxLabeled(new Rect(0f, y, width, 24f),
                     "Covered Body Parts 교체", ref preset.ReplaceBodyPartGroups);
                 y += 26f;
                 DrawDefList("BodyPartGroupDef", preset.BodyPartGroupDefNames,
-                    DefDatabase<BodyPartGroupDef>.AllDefsListForReading.Select(d => d.defName), width, ref y);
+                    DefDatabase<BodyPartGroupDef>.AllDefsListForReading.Select(d => d.defName),
+                    ref bodyPartGroupSearch, width, ref y);
 
                 Widgets.CheckboxLabeled(new Rect(0f, y, width, 24f),
                     "Apparel Layers 교체", ref preset.ReplaceApparelLayers);
                 y += 26f;
                 DrawDefList("ApparelLayerDef", preset.ApparelLayerDefNames,
-                    DefDatabase<ApparelLayerDef>.AllDefsListForReading.Select(d => d.defName), width, ref y);
+                    DefDatabase<ApparelLayerDef>.AllDefsListForReading.Select(d => d.defName),
+                    ref apparelLayerSearch, width, ref y);
             }
 
             if (preset.Target != EquipmentPresetTarget.Apparel)
@@ -450,47 +462,80 @@ namespace Lilly.EquipmentDefPresetCreator.UI
                 Find.WindowStack.Add(new FloatMenu(options, categoryName));
         }
 
-        private void DrawStringList(string label, List<string> values, ref string buffer, float width, ref float y)
+        private void DrawStringList(
+            string label,
+            List<string> selected,
+            IEnumerable<string> availableValues,
+            ref string search,
+            float width,
+            ref float y)
         {
-            Widgets.Label(new Rect(0f, y, width, 21f), label + " (" + values.Count + ")");
-            y += 22f;
-            buffer = Widgets.TextField(new Rect(0f, y, width - 80f, 23f), buffer);
-            if (Widgets.ButtonText(new Rect(width - 75f, y, 75f, 23f), "추가")
-                && !string.IsNullOrWhiteSpace(buffer))
-            {
-                string value = buffer.Trim();
-                if (!values.Contains(value)) values.Add(value);
-                buffer = "";
-            }
-            y += 26f;
+            var selectedSet = new HashSet<string>(selected ?? new List<string>(), StringComparer.Ordinal);
+            List<string> values = (availableValues ?? Enumerable.Empty<string>())
+                .Where(value => !string.IsNullOrWhiteSpace(value))
+                .Concat(selectedSet)
+                .Distinct(StringComparer.Ordinal)
+                .OrderBy(value => value, StringComparer.OrdinalIgnoreCase)
+                .ToList();
 
-            foreach (string value in values.ToList())
+            Widgets.Label(new Rect(0f, y, width, 21f),
+                label + " (" + selected.Count + " / " + values.Count + ")");
+            y += 22f;
+            search = Widgets.TextField(new Rect(0f, y, width, 23f), search ?? "");
+            y += 25f;
+
+            foreach (string value in values.Where(value =>
+                string.IsNullOrWhiteSpace(search)
+                || value.IndexOf(search, StringComparison.OrdinalIgnoreCase) >= 0))
             {
-                if (Widgets.ButtonText(new Rect(0f, y, width, 22f), value + "   X"))
-                    values.Remove(value);
-                y += 24f;
+                bool isSelected = selectedSet.Contains(value);
+                Widgets.CheckboxLabeled(new Rect(0f, y, width, 22f), value, ref isSelected);
+                if (isSelected) selectedSet.Add(value);
+                else selectedSet.Remove(value);
+                y += 23f;
             }
+
+            selected.Clear();
+            selected.AddRange(values.Where(selectedSet.Contains));
+            y += 5f;
         }
 
-        private void DrawDefList(string label, List<string> selected, IEnumerable<string> all, float width, ref float y)
+        private void DrawDefList(
+            string label,
+            List<string> selected,
+            IEnumerable<string> all,
+            ref string search,
+            float width,
+            ref float y)
         {
-            Widgets.Label(new Rect(0f, y, width - 92f, 22f), label + " (" + selected.Count + ")");
-            if (Widgets.ButtonText(new Rect(width - 87f, y, 87f, 22f), "항목 추가"))
-            {
-                var existing = new HashSet<string>(selected, StringComparer.Ordinal);
-                List<FloatMenuOption> options = all.Where(x => !existing.Contains(x))
-                    .OrderBy(x => x, StringComparer.OrdinalIgnoreCase)
-                    .Select(x => new FloatMenuOption(x, () => selected.Add(x))).ToList();
-                if (options.Count > 0) Find.WindowStack.Add(new FloatMenu(options));
-            }
-            y += 24f;
+            var selectedSet = new HashSet<string>(selected ?? new List<string>(), StringComparer.Ordinal);
+            List<string> values = (all ?? Enumerable.Empty<string>())
+                .Where(value => !string.IsNullOrWhiteSpace(value))
+                .Concat(selectedSet)
+                .Distinct(StringComparer.Ordinal)
+                .OrderBy(value => value, StringComparer.OrdinalIgnoreCase)
+                .ToList();
 
-            foreach (string name in selected.ToList())
+            Widgets.Label(new Rect(0f, y, width, 22f),
+                label + " (" + selected.Count + " / " + values.Count + ")");
+            y += 23f;
+            search = Widgets.TextField(new Rect(0f, y, width, 23f), search ?? "");
+            y += 25f;
+
+            foreach (string name in values.Where(name =>
+                string.IsNullOrWhiteSpace(search)
+                || name.IndexOf(search, StringComparison.OrdinalIgnoreCase) >= 0))
             {
-                if (Widgets.ButtonText(new Rect(0f, y, width, 22f), name + "   X"))
-                    selected.Remove(name);
-                y += 24f;
+                bool isSelected = selectedSet.Contains(name);
+                Widgets.CheckboxLabeled(new Rect(0f, y, width, 22f), name, ref isSelected);
+                if (isSelected) selectedSet.Add(name);
+                else selectedSet.Remove(name);
+                y += 23f;
             }
+
+            selected.Clear();
+            selected.AddRange(values.Where(selectedSet.Contains));
+            y += 5f;
         }
 
         private void DrawFloatOverride(string label, ref bool enabled, ref float value, float width, ref float y)
