@@ -14,6 +14,9 @@ namespace Lilly.EquipmentDefPresetCreator.UI
     {
         private enum MainTab { Presets, CloneWork }
 
+        private const float SourceTileSize = 64f;
+        private const float SourceTileGap = 3f;
+
         private readonly EquipmentDefPresetCreatorMod mod;
         private readonly EquipmentDefPresetSettings settings;
         private MainTab tab = MainTab.Presets;
@@ -687,29 +690,60 @@ namespace Lilly.EquipmentDefPresetCreator.UI
             Widgets.DrawMenuSection(rect);
             Rect inner = rect.ContractedBy(5f);
             List<ThingDef> visible = GetVisibleSources(preset);
-            float viewHeight = Mathf.Max(inner.height, visible.Count * 31f);
-            Widgets.BeginScrollView(inner, ref sourceScroll,
-                new Rect(0f, 0f, inner.width - 18f, viewHeight));
 
-            float rowY = 0f;
-            foreach (ThingDef source in visible)
+            Rect viewRect = new Rect(inner.x, inner.y, inner.width, Mathf.Max(0f, inner.height - 23f));
+            int columns = Mathf.Max(1, Mathf.FloorToInt(
+                (viewRect.width - 16f + SourceTileGap) / (SourceTileSize + SourceTileGap)));
+            int rows = Mathf.CeilToInt(visible.Count / (float)columns);
+            float tileStride = SourceTileSize + SourceTileGap;
+            float contentHeight = rows * tileStride + 4f;
+            Rect scrollViewRect = new Rect(0f, 0f,
+                Mathf.Max(0f, viewRect.width - 16f), Mathf.Max(viewRect.height, contentHeight));
+
+            Widgets.BeginScrollView(viewRect, ref sourceScroll, scrollViewRect);
+
+            int firstVisibleRow = Mathf.Max(0, Mathf.FloorToInt(sourceScroll.y / tileStride));
+            int lastVisibleRow = Mathf.Min(rows - 1,
+                Mathf.CeilToInt((sourceScroll.y + viewRect.height) / tileStride));
+            int firstVisibleIndex = Mathf.Min(visible.Count, firstVisibleRow * columns);
+            int lastVisibleIndex = Mathf.Min(visible.Count, (lastVisibleRow + 1) * columns);
+
+            for (int i = firstVisibleIndex; i < lastVisibleIndex; i++)
             {
-                Rect row = new Rect(0f, rowY, inner.width - 18f, 28f);
+                ThingDef source = visible[i];
+                int col = i % columns;
+                int rowIndex = i / columns;
+                Rect tile = new Rect(col * tileStride, rowIndex * tileStride,
+                    SourceTileSize, SourceTileSize);
                 bool selected = selectedSourceNames.Contains(source.defName);
-                if (selected) Widgets.DrawHighlightSelected(row);
-                else if (Mouse.IsOver(row)) Widgets.DrawHighlight(row);
 
-                if (Widgets.ButtonInvisible(row))
+                if (selected)
+                    Widgets.DrawBoxSolid(tile, new Color(0.18f, 0.42f, 0.62f, 0.42f));
+                else
+                    Widgets.DrawBoxSolid(tile, new Color(0f, 0f, 0f, 0.18f));
+
+                if (source.uiIcon != null)
+                    Widgets.DrawTextureFitted(tile, source.uiIcon, 1f);
+                else
+                    Widgets.Label(tile, "?");
+
+                if (selected)
+                    Widgets.DrawBox(tile, 2);
+
+                if (Widgets.ButtonInvisible(tile))
                 {
                     if (selected) selectedSourceNames.Remove(source.defName);
                     else selectedSourceNames.Add(source.defName);
                 }
-                Widgets.ThingIcon(new Rect(row.x + 3f, row.y + 1f, 26f, 26f),
-                    source, null, null, 1f, null, null, 1f);
-                Widgets.Label(new Rect(row.x + 35f, row.y + 3f, row.width - 40f, 22f),
-                    (source.label ?? source.defName) + " [" + source.defName + "]");
-                rowY += 31f;
+
+                string sourceMod = source.modContentPack?.Name ?? "알 수 없는 출처";
+                string packageId = source.modContentPack?.PackageId ?? string.Empty;
+                TooltipHandler.TipRegion(tile,
+                    (source.label ?? source.defName) + "\nDefName: " + source.defName
+                    + "\n출처: " + sourceMod
+                    + (string.IsNullOrEmpty(packageId) ? string.Empty : "\nPackageId: " + packageId));
             }
+
             Widgets.EndScrollView();
 
             Widgets.Label(new Rect(rect.x + 8f, rect.yMax - 21f, rect.width - 16f, 18f),
