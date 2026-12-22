@@ -105,4 +105,4 @@ A universal reflection editor for every ThingDef field, nested Comps/ModExtensio
 
 Run `Build.bat` from the mod root. The RimWorld root must contain `Assembly-CSharp.dll` and `UnityStubs.dll`, and the Harmony 1.7 assembly must be installed.
 
-Pushing a commit or opening a pull request also triggers a GitHub Actions build on Windows with .NET SDK 10. The RimWorld reference DLLs are downloaded from `RimWorldModBase/dll`. After a successful build, download the `Lilly-Equipment-Def-Preset-Creator` DLL artifact from the Actions run page. The RimWorld root must contain `Assembly-CSharp.dll` and `UnityStubs.dll`, and the Harmony 1.7 assembly must be installed.
+Pushing a commit to the main branch triggers a GitHub Actions build on Windows with .NET SDK 10. The RimWorld reference DLLs are downloaded from `RimWorldModBase/dll`. After a successful build, the workflow commits `Assemblies/Lilly.EquipmentDefPresetCreator.dll` to the repository and updates the About version and CHANGELOG commit count. Pull request builds only validate the code and do not commit to main. The generated DLL is also uploaded as an Actions artifact.

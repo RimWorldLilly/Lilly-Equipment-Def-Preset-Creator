@@ -90,7 +90,7 @@
 - Stat Factor는 착용 의류와 주 무기에 적용한다. 다른 장비 슬롯은 별도 검토 후 추가한다.
 - 즉시 DefDatabase를 변경하지 않는다. 저장한 연결은 게임 재시작 후 생성한다.
 - 로컬 빌드는 .NET SDK 10과 RimWorld 루트의 `Assembly-CSharp.dll`, `UnityStubs.dll`, Harmony 1.7 DLL이 필요하며 모드 루트의 `Build.bat`을 실행한다.
-- `.github/workflows/build.yml`은 Windows GitHub Actions에서 .NET SDK 10을 설치하고 `RimWorldModBase/dll`의 1.7 참조 DLL을 내려받아 컴파일한다. 성공 시 `Lilly-Equipment-Def-Preset-Creator` artifact를 업로드한다.
+- `.github/workflows/build.yml`은 Windows GitHub Actions에서 .NET SDK 10을 설치하고 `RimWorldModBase/dll`의 1.7 참조 DLL을 내려받아 컴파일한다. main 브랜치 빌드 성공 시 생성된 `Assemblies/Lilly.EquipmentDefPresetCreator.dll`과 버전/CHANGELOG 갱신을 새 커밋으로 main에 푸시하고, 동일 파일을 Actions Artifact로도 업로드한다. Pull Request 빌드는 커밋하지 않는다.
 - Actions 실행 결과를 확인하지 않고 빌드 성공을 주장하지 않는다.
 
 ## 완료 시 문서 갱신

@@ -7,7 +7,7 @@ on:
   workflow_dispatch:
 
 permissions:
-  contents: read
+  contents: write
 
 jobs:
   build:
@@ -15,6 +15,8 @@ jobs:
     steps:
       - name: Checkout mod
         uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
 
       - name: Set up .NET SDK 10
         uses: actions/setup-dotnet@v4
@@ -36,6 +38,39 @@ jobs:
         run: |
           $referenceDir = Join-Path $env:RUNNER_TEMP "RimWorldReferences"
           dotnet build "Source/EquipmentDefPresetCreator.csproj" --configuration Release --nologo "-p:GameRoot=$referenceDir" "-p:HarmonyPath=$referenceDir/0Harmony.dll"
+
+      - name: Commit compiled assembly and version metadata
+        if: github.event_name != 'pull_request' && github.ref == 'refs/heads/main'
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = "Stop"
+          $dllPath = "Assemblies/Lilly.EquipmentDefPresetCreator.dll"
+          if (-not (Test-Path $dllPath)) { throw "Compiled assembly not found: $dllPath" }
+
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+
+          $currentCommitCount = [int](git rev-list --count HEAD)
+          $nextCommitCount = $currentCommitCount + 1
+          $nextVersion = "1.8.$nextCommitCount"
+
+          $aboutPath = "About/About.xml"
+          $aboutContent = Get-Content -Raw -Path $aboutPath
+          $versionPattern = '<modVersion IgnoreIfNoMatchingField="True">[^<]+</modVersion>'
+          if ($aboutContent -notmatch $versionPattern) { throw "Could not find modVersion in About.xml" }
+          $versionElement = '<modVersion IgnoreIfNoMatchingField="True">' + $nextVersion + '</modVersion>'
+          $aboutContent = [regex]::Replace($aboutContent, $versionPattern, $versionElement)
+          Set-Content -Path $aboutPath -Value $aboutContent -NoNewline -Encoding utf8
+
+          $changelogPath = "CHANGELOG.txt"
+          $changelogContent = Get-Content -Raw -Path $changelogPath
+          $changelogEntry = "v$nextVersion`n- [빌드] GitHub Actions에서 컴파일한 DLL을 Assemblies 폴더에 커밋`n`n"
+          Set-Content -Path $changelogPath -Value ($changelogEntry + $changelogContent) -NoNewline -Encoding utf8
+
+          git add -f $dllPath
+          git add $aboutPath $changelogPath
+          git commit -m "Commit compiled assembly $nextVersion"
+          git push origin HEAD:main
 
       - name: Upload compiled mod assembly
         uses: actions/upload-artifact@v4

@@ -105,4 +105,6 @@ Stat Factor는 Harmony 패치로 착용 의류와 폰의 주 무기에 적용합
 
 모드 루트의 `Build.bat`을 실행합니다. RimWorld 루트의 `Assembly-CSharp.dll`, `UnityStubs.dll`과 Harmony 1.7 어셈블리가 필요합니다.
 
+GitHub에 main 브랜치로 커밋을 푸시하면 Windows + .NET SDK 10으로 자동 빌드합니다. 빌드에 성공하면 생성된 `Assemblies/Lilly.EquipmentDefPresetCreator.dll`을 저장소에 자동 커밋하고 About 버전 및 CHANGELOG의 누적 커밋 수도 함께 갱신합니다. Pull Request 빌드는 검사만 수행하며 main에 파일을 커밋하지 않습니다. 빌드 결과 DLL은 Actions Artifact에서도 받을 수 있습니다.
+
 GitHub 저장소에 커밋을 푸시하거나 Pull Request를 만들면 GitHub Actions가 Windows 환경에서 .NET SDK 10으로 자동 빌드합니다. RimWorld 참조 DLL은 `RimWorldModBase/dll`에서 가져오며, 빌드 성공 시 Actions 실행 화면의 Artifacts에서 `Lilly-Equipment-Def-Preset-Creator` DLL 묶음을 받을 수 있습니다. RimWorld 루트의 `Assembly-CSharp.dll`, `UnityStubs.dll`, Harmony 1.7 어셈블리가 필요합니다.
