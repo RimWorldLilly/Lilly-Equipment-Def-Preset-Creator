@@ -61,7 +61,7 @@
 - Stat Factors는 `EquipmentStatFactorsExtension`에 저장하고 Harmony postfix에서 착용 의류 및 주 무기에 적용한다.
 - Trade Tags와 Apparel Tags는 해당 값을 선언한 ThingDef의 출처 모드별로 그룹화한다. 같은 태그가 여러 모드에 선언되어 있으면 각 그룹에 보이지만 체크 상태는 공유한다.
 - 공통 Stat Bases / Stat Factors / Stat Offsets는 현재 프리셋에서 임시 복사해 다른 프리셋에 붙여넣을 수 있다. 이름 있는 EquipmentCommonStatPreset 목록은 EquipmentDefPresetSettings.CommonStatPresets에 저장되며, 세 목록의 값과 Enabled 상태를 함께 보존한다.
-- BodyPartGroupDef와 ApparelLayerDef도 Def의 출처 모드별 접이식 그룹으로 표시한다. 태그·Def 목록에는 검색 결과 기준 전체 선택과 선택 해제를 제공한다. 저장된 미등록 값은 별도 그룹에 보존한다.
+- BodyPartGroupDef와 ApparelLayerDef도 Def의 출처 모드별 접이식 그룹으로 표시한다. `DrawStringList` 및 `DrawDefList`의 각 모드 그룹 헤더에는 `모두 선택`/`선택 해제` 버튼을 나란히 배치한다. 버튼은 현재 검색 결과에서 해당 모드에 표시된 항목만 변경하고, 그룹이 접혀 있어도 동작한다. 목록 상단의 전체 선택/해제는 전체 검색 결과에 적용한다. 저장된 미등록 값은 별도 그룹에 보존한다. 같은 이름의 태그는 기존 데이터 모델상 선택 상태를 공유하므로, 한 그룹에서 해제하면 동일 태그가 있는 다른 그룹에도 해제 상태가 반영된다.
 - BodyPartGroupDef 자체에는 고정 부모/자식 목록이 없다. UI는 설치된 종족의 `race.body.AllParts`에서 해당 그룹이 적용된 `BodyPartRecord`를 찾고, 각 record의 `parent` 체인에 있는 상위 부위와 상위 record의 그룹을 집계한다. 확인되는 경우 항목 옆에 `상위 그룹` 및 `상위 부위`를 표시하고, 종족별 차이가 있을 수 있음을 툴팁에 명시한다.
 - 태그·Def 목록의 각 항목 체크박스는 왼쪽, 이름은 오른쪽에 둔다. 적용 장비 유형 라디오도 표시 왼쪽·이름 오른쪽의 공통 UI 함수를 사용한다. ApparelLayerDef는 별도의 DefName 직접 입력도 허용한다. 등록되지 않은 이름은 생성 시 null 필터링으로 적용 대상에서 제외한다. 검색은 기존 선택을 지우지 않으며, 각 대응 Replace 옵션이 켜진 경우 선택 목록 전체로 교체한다.
 - 프리셋별 제작/분류 오버라이드는 ThingCategoryDef 목록, 다중 제작 재료와 수량(costList), recipeMaker.workAmount, costStuffCount, stuffCategories, recipeMaker.recipeUsers 모드를 포함한다. 각 필드는 개별 상속/직접 설정 스위치를 가지며, 프리셋 복제 시 모든 값과 목록을 깊은 복사한다.

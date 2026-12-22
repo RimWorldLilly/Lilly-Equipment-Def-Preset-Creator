@@ -52,10 +52,13 @@ jobs:
 
           $currentCommitCount = [int](git rev-list --count HEAD)
           $nextCommitCount = $currentCommitCount + 1
-          $nextVersion = "1.8.$nextCommitCount"
 
           $aboutPath = "About/About.xml"
           $aboutContent = Get-Content -Raw -Path $aboutPath
+          $versionMatch = [regex]::Match($aboutContent, '<modVersion IgnoreIfNoMatchingField="True">(?<major>\\d+)\\.(?<minor>\\d+)\\.\\d+</modVersion>')
+          if (-not $versionMatch.Success) { throw "Could not parse major/minor version from About.xml" }
+          $versionPrefix = "$($versionMatch.Groups['major'].Value).$($versionMatch.Groups['minor'].Value)"
+          $nextVersion = "$versionPrefix.$nextCommitCount"
           $versionPattern = '<modVersion IgnoreIfNoMatchingField="True">[^<]+</modVersion>'
           if ($aboutContent -notmatch $versionPattern) { throw "Could not find modVersion in About.xml" }
           $versionElement = '<modVersion IgnoreIfNoMatchingField="True">' + $nextVersion + '</modVersion>'

@@ -1311,15 +1311,38 @@ namespace Lilly.EquipmentDefPresetCreator.UI
                 bool collapsed = collapsedOptionGroups.Contains(collapseKey);
                 string groupLabel = (collapsed ? "▶ " : "▼ ") + group.First().ModLabel
                     + " (" + groupItems.Count + ")" + (selectedCount > 0 ? " · 선택 " + selectedCount : "");
-                Rect groupRect = new Rect(0f, y, width, 23f);
-                if (Widgets.ButtonText(groupRect, Text.ClampTextWithEllipsis(groupRect, groupLabel)))
+                const float groupActionWidth = 68f;
+                const float groupActionGap = 4f;
+                float groupLabelWidth = Mathf.Max(0f, width - groupActionWidth * 2f - groupActionGap * 2f);
+                Rect groupLabelRect = new Rect(0f, y, groupLabelWidth, 23f);
+                if (Widgets.ButtonText(groupLabelRect, Text.ClampTextWithEllipsis(groupLabelRect, groupLabel)))
                 {
                     if (collapsed) collapsedOptionGroups.Remove(collapseKey);
                     else collapsedOptionGroups.Add(collapseKey);
                 }
-                TooltipHandler.TipRegion(groupRect, "출처 모드: " + group.First().ModLabel
+                TooltipHandler.TipRegion(groupLabelRect, "출처 모드: " + group.First().ModLabel
                     + (string.IsNullOrWhiteSpace(group.First().PackageId) ? "" : "\\nPackageId: " + group.First().PackageId)
                     + "\\n클릭하여 모드 그룹을 접거나 펼칩니다.");
+
+                Rect selectGroupRect = new Rect(groupLabelRect.xMax + groupActionGap, y,
+                    groupActionWidth, 23f);
+                if (Widgets.ButtonText(selectGroupRect, "모두 선택"))
+                {
+                    foreach (ModGroupedValue item in groupItems)
+                        selectedSet.Add(item.Value);
+                }
+                TooltipHandler.TipRegion(selectGroupRect,
+                    "현재 검색 결과에서 " + group.First().ModLabel + " 모드의 태그를 모두 선택합니다. 그룹이 접혀 있어도 사용할 수 있습니다. 같은 이름의 태그는 다른 모드 그룹과 선택 상태를 공유합니다.");
+
+                Rect deselectGroupRect = new Rect(selectGroupRect.xMax + groupActionGap, y,
+                    groupActionWidth, 23f);
+                if (Widgets.ButtonText(deselectGroupRect, "선택 해제"))
+                {
+                    foreach (ModGroupedValue item in groupItems)
+                        selectedSet.Remove(item.Value);
+                }
+                TooltipHandler.TipRegion(deselectGroupRect,
+                    "현재 검색 결과에서 " + group.First().ModLabel + " 모드의 태그만 선택 해제합니다. 그룹이 접혀 있어도 사용할 수 있습니다. 같은 이름의 태그는 다른 모드 그룹에서도 함께 해제됩니다.");
                 y += 24f;
 
                 if (!collapsed)
@@ -1434,15 +1457,38 @@ namespace Lilly.EquipmentDefPresetCreator.UI
                 bool collapsed = collapsedOptionGroups.Contains(collapseKey);
                 string groupLabel = (collapsed ? "▶ " : "▼ ") + group.First().ModLabel
                     + " (" + groupItems.Count + ")" + (selectedCount > 0 ? " · 선택 " + selectedCount : "");
-                Rect groupRect = new Rect(0f, y, width, 23f);
-                if (Widgets.ButtonText(groupRect, Text.ClampTextWithEllipsis(groupRect, groupLabel)))
+                const float groupActionWidth = 68f;
+                const float groupActionGap = 4f;
+                float groupLabelWidth = Mathf.Max(0f, width - groupActionWidth * 2f - groupActionGap * 2f);
+                Rect groupLabelRect = new Rect(0f, y, groupLabelWidth, 23f);
+                if (Widgets.ButtonText(groupLabelRect, Text.ClampTextWithEllipsis(groupLabelRect, groupLabel)))
                 {
                     if (collapsed) collapsedOptionGroups.Remove(collapseKey);
                     else collapsedOptionGroups.Add(collapseKey);
                 }
-                TooltipHandler.TipRegion(groupRect, "출처 모드: " + group.First().ModLabel
+                TooltipHandler.TipRegion(groupLabelRect, "출처 모드: " + group.First().ModLabel
                     + (string.IsNullOrWhiteSpace(group.First().PackageId) ? "" : "\\nPackageId: " + group.First().PackageId)
                     + "\\n클릭하여 모드 그룹을 접거나 펼칩니다.");
+
+                Rect selectGroupRect = new Rect(groupLabelRect.xMax + groupActionGap, y,
+                    groupActionWidth, 23f);
+                if (Widgets.ButtonText(selectGroupRect, "모두 선택"))
+                {
+                    foreach (ModGroupedValue item in groupItems)
+                        selectedSet.Add(item.Value);
+                }
+                TooltipHandler.TipRegion(selectGroupRect,
+                    "현재 검색 결과에서 " + group.First().ModLabel + " 모드의 Def를 모두 선택합니다. 그룹이 접혀 있어도 사용할 수 있습니다.");
+
+                Rect deselectGroupRect = new Rect(selectGroupRect.xMax + groupActionGap, y,
+                    groupActionWidth, 23f);
+                if (Widgets.ButtonText(deselectGroupRect, "선택 해제"))
+                {
+                    foreach (ModGroupedValue item in groupItems)
+                        selectedSet.Remove(item.Value);
+                }
+                TooltipHandler.TipRegion(deselectGroupRect,
+                    "현재 검색 결과에서 " + group.First().ModLabel + " 모드의 Def만 선택 해제합니다. 그룹이 접혀 있어도 사용할 수 있습니다.");
                 y += 24f;
 
                 if (!collapsed)

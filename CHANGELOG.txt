@@ -1,3 +1,8 @@
+v1.9.24
+- [UI] 프리셋 관리창의 Trade Tags·Apparel Tags 각 모드 그룹에 모두 선택·선택 해제 버튼 추가
+- [UI] BodyPartGroupDef·ApparelLayerDef 및 DrawDefList를 사용하는 Def 목록에도 모드별 일괄 선택 적용
+- [개선] 모드 그룹을 접은 상태에서도 일괄 선택·해제 가능, 현재 검색 결과만 대상으로 처리
+
 v1.8.23
 - [빌드] GitHub Actions에서 컴파일한 DLL을 Assemblies 폴더에 커밋
 
