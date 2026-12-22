@@ -1002,7 +1002,7 @@ namespace Lilly.EquipmentDefPresetCreator.Generation
             }
 
             ThingDef clone = entry.Clone;
-            float workAmount = entry.Preset.OverrideRecipeWorkAmount
+            int workAmount = entry.Preset.OverrideRecipeWorkAmount
                 ? Math.Max(1, entry.Preset.RecipeWorkAmount)
                 : -1f;
 
@@ -1057,7 +1057,7 @@ namespace Lilly.EquipmentDefPresetCreator.Generation
             {
                 clone.recipeMaker = null;
                 Log.Error("[Lilly Equipment Def Preset Creator] 기본 제작 레시피 등록 실패: "
-                    + generatedRecipe.defName + "\\n" + ex);
+                    + generatedRecipe.defName + "\n" + ex);
                 return 0;
             }
         }

@@ -4,6 +4,7 @@ v1.13.0
 - [수정] costStuffCount를 0으로 직접 설정하면 stuffCategories를 비워 Stuff 0개가 아닌 Stuff 재료 요구 자체를 제거
 - [UI] 제작 작업량 도움말에 원본 레시피가 없을 때 기본 레시피 생성 규칙 명시
 - [UI] Stuff 수량 0이 Stuff 재료 요구 제거를 의미하도록 설명 갱신
+- [수정] RecipeMakerProperties.workAmount 형식을 RimWorld 1.7 정의에 맞춰 정수형으로 수정
 
 v1.13.75
 - [빌드] GitHub Actions에서 컴파일한 DLL을 Assemblies 폴더에 커밋
