@@ -27,6 +27,7 @@ One source equipment Def can be linked to multiple presets. Use different DefNam
 - Each preset targets Apparel, Weapon, or All Equipment.
 - The mod settings main screen has separate `Preset Manager` and `Clone Work` entry buttons. Each opens its workspace directly; there is no tab switcher inside the full-screen workspace.
 - Source equipment is grouped into collapsible source-mod sections and shown as 64×64 icon tiles. Search matches the label, DefName, source mod name, and PackageId.
+- Each source-mod header has `Select All` and `Deselect` buttons for the equipment visible in that mod's current search results. The buttons remain available while the group is collapsed and do not affect other mods.
 - The target-type radio buttons appear before the preset name field.
 - Type-specific settings apply only to compatible source Defs.
 

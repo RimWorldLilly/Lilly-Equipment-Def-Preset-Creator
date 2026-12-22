@@ -1521,17 +1521,44 @@ namespace Lilly.EquipmentDefPresetCreator.UI
 
                 if (headerRect.yMax >= top && headerRect.y <= bottom)
                 {
-                    if (Widgets.ButtonText(headerRect, Text.ClampTextWithEllipsis(headerRect, headerText)))
+                    const float groupActionWidth = 74f;
+                    const float groupActionGap = 4f;
+                    float labelWidth = Mathf.Max(100f,
+                        headerRect.width - groupActionWidth * 2f - groupActionGap * 2f);
+                    Rect groupLabelRect = new Rect(headerRect.x, headerRect.y,
+                        labelWidth, headerRect.height);
+                    if (Widgets.ButtonText(groupLabelRect,
+                        Text.ClampTextWithEllipsis(groupLabelRect, headerText)))
                     {
                         if (collapsedSourceMods.Contains(group.Key)) collapsedSourceMods.Remove(group.Key);
                         else collapsedSourceMods.Add(group.Key);
                     }
-                    TooltipHandler.TipRegion(headerRect,
+                    TooltipHandler.TipRegion(groupLabelRect,
                         "출처 모드: " + group.Label
                         + (string.IsNullOrWhiteSpace(group.PackageId) ? "" : "\nPackageId: " + group.PackageId)
                         + "\n장비 수: " + group.Items.Count
                         + "\n선택 수: " + selectedCount
                         + "\n클릭하여 모드 그룹을 접거나 펼칩니다.");
+
+                    Rect selectGroupRect = new Rect(headerRect.xMax - groupActionWidth * 2f - groupActionGap,
+                        headerRect.y, groupActionWidth, headerRect.height);
+                    if (Widgets.ButtonText(selectGroupRect, "모두 선택"))
+                    {
+                        foreach (ThingDef source in group.Items)
+                            selectedSourceNames.Add(source.defName);
+                    }
+                    TooltipHandler.TipRegion(selectGroupRect,
+                        "현재 검색 결과에서 이 모드 그룹에 표시된 장비를 모두 선택합니다. 그룹이 접혀 있어도 사용할 수 있습니다.");
+
+                    Rect deselectGroupRect = new Rect(headerRect.xMax - groupActionWidth,
+                        headerRect.y, groupActionWidth, headerRect.height);
+                    if (Widgets.ButtonText(deselectGroupRect, "선택 해제"))
+                    {
+                        foreach (ThingDef source in group.Items)
+                            selectedSourceNames.Remove(source.defName);
+                    }
+                    TooltipHandler.TipRegion(deselectGroupRect,
+                        "현재 검색 결과에서 이 모드 그룹에 표시된 장비의 선택만 해제합니다. 다른 모드의 선택은 유지됩니다.");
                 }
 
                 groupY += headerHeight;
