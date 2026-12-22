@@ -9,13 +9,12 @@ The first release supports apparel ThingDefs identified by `ThingDef.IsApparel` 
 ## Workflow
 
 1. Open `Lilly Equipment Def Preset Creator` from Options → Mod Settings.
-2. Press `Preset Manager` on the main page to create categories and presets.
+2. Press `Open Preset Editor` to create categories and presets.
 3. In the preset editor, choose the `All Equipment / Apparel / Weapon` target radio option first, then set the preset name, description, DefName prefix, label suffix, and supported overrides.
-4. Return to the mod settings main page and open `Clone Work`.
-5. Select a preset, then choose compatible source equipment from collapsible groups organized by source mod.
-6. Add the selected equipment to the pending queue.
-7. Return to the mod settings main page to review or remove queued entries, then press `Save Clone Settings`.
-8. Restart the game to register the generated Defs.
+4. Open the active preset's `복제 대상 의류` tab and choose compatible source equipment from collapsible source-mod groups.
+5. Add the selected equipment to the pending queue.
+6. Return to Mod Settings to review or remove queued entries, then press `Save Clone Settings`.
+7. Restart the game to register the generated Defs.
 
 One source equipment Def can be linked to multiple presets. Use different DefName prefixes when making multiple variants from the same source.
 
@@ -31,7 +30,7 @@ One source equipment Def can be linked to multiple presets. Use different DefNam
 - A dedicated filter pane sits at the far right of the source equipment list. Checkboxes filter by covered body parts (BodyPartGroupDefs), Apparel Tags (including tags such as Royalty), Trade Tags, and Apparel Layers. The filter pane's Select All / Deselect All buttons act on the current filter search results. Values within one filter group use OR logic; different groups are combined with AND logic.
 - The source equipment list remembers its scroll position per preset category. Switching presets in the same category keeps the position, and switching to another category and back restores that category's last position.
 - The target-type radio buttons appear before the preset name field.
-- The preset editor places 'Delete Preset' in the upper-right header, immediately to the left of 'Save'. The delete button is not duplicated at the bottom of the editor.
+- `Delete Preset` and `Save` are placed in a dedicated footer at the bottom of the editor, away from the tab strip to prevent accidental clicks.
 - Type-specific settings apply only to compatible source Defs.
 - The preset editor is split into top tabs: `General / Stats / ThingCategory / Trade Tags / Crafting Materials / Crafting Options / Apparel / Weapon / 복제 대상 의류`. ThingCategory and Trade Tags have separate tabs; Crafting is split into Crafting Materials and Crafting Options, and source equipment selection is a tab on the active preset. The selected tab uses a brighter blue background, a stronger outline, and larger text; inactive tabs have separate dark button surfaces, while hover has its own highlight. The Weapon tab is hidden for Apparel-only presets, and the Apparel tab is hidden for Weapon-only presets. Each tab keeps its own scroll position and has tab-specific Copy / Paste / Save / Load controls. Named templates are separated by tab type. Previously saved source-equipment lists are migrated into the Clone Targets tab templates. Preset Save and Delete actions are in a dedicated footer away from the tab strip.
 - The left `Categories` and `Preset List` panels have equal widths, while their combined width remains unchanged.
