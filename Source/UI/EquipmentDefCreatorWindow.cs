@@ -981,8 +981,7 @@ namespace Lilly.EquipmentDefPresetCreator.UI
 
             float paneHeight = RemainingEditorPickerHeight(y);
             const float paneGap = 6f;
-            float leftWidth = Mathf.Clamp(width * 0.31f, 145f, 225f);
-            leftWidth = Mathf.Min(leftWidth, width * 0.43f);
+            float leftWidth = width / 3f;
             Rect leftPane = new Rect(0f, y, leftWidth, paneHeight);
             Rect rightPane = new Rect(leftPane.xMax + paneGap, y, width - leftWidth - paneGap, paneHeight);
             Widgets.DrawMenuSection(leftPane);
@@ -1874,8 +1873,7 @@ namespace Lilly.EquipmentDefPresetCreator.UI
 
             float paneHeight = RemainingEditorPickerHeight(y);
             const float gap = 6f;
-            float leftWidth = Mathf.Clamp(width * 0.32f, 145f, 220f);
-            leftWidth = Mathf.Min(leftWidth, width * 0.43f);
+            float leftWidth = width / 3f;
             Rect leftPane = new Rect(0f, y, leftWidth, paneHeight);
             Rect rightPane = new Rect(leftPane.xMax + gap, y, width - leftWidth - gap, paneHeight);
             Widgets.DrawMenuSection(leftPane);
