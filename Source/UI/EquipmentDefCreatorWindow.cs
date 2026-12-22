@@ -13,6 +13,7 @@ namespace Lilly.EquipmentDefPresetCreator.UI
     public sealed class EquipmentDefCreatorWindow : Window
     {
         private enum MainTab { Presets, CloneWork }
+        private enum PresetEditorTab { General, Stats, Common, Crafting, Apparel, Weapon }
 
         private const float SourceTileSize = 64f;
         private const float SourceTileGap = 3f;
@@ -23,10 +24,13 @@ namespace Lilly.EquipmentDefPresetCreator.UI
 
         private Vector2 categoryScroll;
         private Vector2 presetScroll;
-        private Vector2 editorScroll;
+        private readonly Dictionary<PresetEditorTab, Vector2> editorScrollByTab =
+            new Dictionary<PresetEditorTab, Vector2>();
+        private readonly Dictionary<PresetEditorTab, float> editorContentHeightByTab =
+            new Dictionary<PresetEditorTab, float>();
+        private PresetEditorTab selectedEditorTab = PresetEditorTab.General;
         private Vector2 clonePresetScroll;
         private Vector2 sourceScroll;
-        private float editorContentHeight = 6000f;
 
         private string selectedCategoryId;
         private string selectedPresetId;
@@ -135,10 +139,11 @@ namespace Lilly.EquipmentDefPresetCreator.UI
         private void DrawPresetManager(Rect rect)
         {
             float gap = 8f;
-            float categoryWidth = Mathf.Max(155f, rect.width * 0.17f);
-            float presetWidth = Mathf.Max(105f, rect.width * 0.115f);
-            Rect categories = new Rect(rect.x, rect.y, categoryWidth, rect.height);
-            Rect presets = new Rect(categories.xMax + gap, rect.y, presetWidth, rect.height);
+            float previousCategoryWidth = Mathf.Max(155f, rect.width * 0.17f);
+            float previousPresetWidth = Mathf.Max(105f, rect.width * 0.115f);
+            float leftPanelWidth = (previousCategoryWidth + previousPresetWidth) * 0.5f;
+            Rect categories = new Rect(rect.x, rect.y, leftPanelWidth, rect.height);
+            Rect presets = new Rect(categories.xMax + gap, rect.y, leftPanelWidth, rect.height);
             Rect editor = new Rect(presets.xMax + gap, rect.y, rect.xMax - presets.xMax - gap, rect.height);
 
             DrawCategoryPanel(categories);
@@ -312,12 +317,107 @@ namespace Lilly.EquipmentDefPresetCreator.UI
             if (Widgets.ButtonText(editorSaveRect, "저장")) mod.WriteSettings();
             TooltipHandler.TipRegion(editorSaveRect, "현재 프리셋의 설정을 ModSettings에 저장합니다.");
 
-            Rect scroll = new Rect(inner.x, inner.y + 30f, inner.width, inner.height - 66f);
-            Rect view = new Rect(0f, 0f, scroll.width - 18f, Mathf.Max(scroll.height, editorContentHeight));
-            Widgets.BeginScrollView(scroll, ref editorScroll, view);
+            List<PresetEditorTab> availableTabs = GetAvailablePresetEditorTabs(preset);
+            if (!availableTabs.Contains(selectedEditorTab))
+                selectedEditorTab = PresetEditorTab.General;
+
+            Rect tabBar = new Rect(inner.x, inner.y + 29f, inner.width, 27f);
+            const float tabGap = 3f;
+            float tabWidth = (tabBar.width - tabGap * (availableTabs.Count - 1)) / availableTabs.Count;
+            for (int i = 0; i < availableTabs.Count; i++)
+            {
+                PresetEditorTab tab = availableTabs[i];
+                Rect tabRect = new Rect(tabBar.x + i * (tabWidth + tabGap),
+                    tabBar.y, tabWidth, tabBar.height);
+                if (selectedEditorTab == tab)
+                    Widgets.DrawHighlightSelected(tabRect);
+                else if (Mouse.IsOver(tabRect))
+                    Widgets.DrawHighlight(tabRect);
+
+                if (Widgets.ButtonInvisible(tabRect))
+                    selectedEditorTab = tab;
+                TextAnchor previousAnchor = Text.Anchor;
+                Text.Anchor = TextAnchor.MiddleCenter;
+                Widgets.Label(tabRect, PresetEditorTabLabel(tab));
+                Text.Anchor = previousAnchor;
+            }
+
+            float scrollY = tabBar.yMax + 5f;
+            Rect scroll = new Rect(inner.x, scrollY, inner.width, inner.yMax - scrollY);
+            float storedContentHeight = editorContentHeightByTab.TryGetValue(selectedEditorTab, out float knownHeight)
+                ? knownHeight
+                : scroll.height;
+            Rect view = new Rect(0f, 0f, scroll.width - 18f,
+                Mathf.Max(scroll.height, storedContentHeight));
+            Vector2 currentScroll = editorScrollByTab.TryGetValue(selectedEditorTab, out Vector2 savedScroll)
+                ? savedScroll
+                : Vector2.zero;
+
+            Widgets.BeginScrollView(scroll, ref currentScroll, view);
             float y = 0f;
             float width = view.width;
 
+            switch (selectedEditorTab)
+            {
+                case PresetEditorTab.General:
+                    DrawPresetGeneralSettings(preset, width, ref y);
+                    break;
+                case PresetEditorTab.Stats:
+                    DrawStatSettingsTable(preset, width, ref y);
+                    break;
+                case PresetEditorTab.Common:
+                    DrawPresetCommonSettings(preset, width, ref y);
+                    break;
+                case PresetEditorTab.Crafting:
+                    DrawCraftingSettings(preset, width, ref y);
+                    break;
+                case PresetEditorTab.Apparel:
+                    DrawPresetApparelSettings(preset, width, ref y);
+                    break;
+                case PresetEditorTab.Weapon:
+                    DrawPresetWeaponSettings(preset, width, ref y);
+                    break;
+            }
+
+            editorContentHeightByTab[selectedEditorTab] = Mathf.Max(scroll.height, y + 60f);
+            editorScrollByTab[selectedEditorTab] = currentScroll;
+            Widgets.EndScrollView();
+        }
+
+        private static List<PresetEditorTab> GetAvailablePresetEditorTabs(EquipmentDefPreset preset)
+        {
+            var tabs = new List<PresetEditorTab>
+            {
+                PresetEditorTab.General,
+                PresetEditorTab.Stats,
+                PresetEditorTab.Common,
+                PresetEditorTab.Crafting
+            };
+
+            if (preset.Target != EquipmentPresetTarget.Weapon)
+                tabs.Add(PresetEditorTab.Apparel);
+            if (preset.Target != EquipmentPresetTarget.Apparel)
+                tabs.Add(PresetEditorTab.Weapon);
+
+            return tabs;
+        }
+
+        private static string PresetEditorTabLabel(PresetEditorTab tab)
+        {
+            switch (tab)
+            {
+                case PresetEditorTab.General: return "기본";
+                case PresetEditorTab.Stats: return "스탯";
+                case PresetEditorTab.Common: return "공통";
+                case PresetEditorTab.Crafting: return "제작";
+                case PresetEditorTab.Apparel: return "의류";
+                case PresetEditorTab.Weapon: return "무기";
+                default: return tab.ToString();
+            }
+        }
+
+        private void DrawPresetGeneralSettings(EquipmentDefPreset preset, float width, ref float y)
+        {
             DrawTarget(preset, width, ref y);
             DrawTextRow("프리셋 이름", ref preset.Name, width, ref y,
                 "프리셋 목록에서 구분할 이름입니다. 생성 장비의 표시 이름 자체는 바꾸지 않습니다.");
@@ -347,10 +447,11 @@ namespace Lilly.EquipmentDefPresetCreator.UI
             if (preset.OverrideStackLimit)
                 DrawIntRow("최대 중첩 수", ref preset.StackLimit, width, ref y,
                     "같은 아이템을 인벤토리나 저장 공간의 한 스택에 모을 수 있는 최대 개수입니다. 예를 들어 75이면 한 스택에 최대 75개까지 쌓입니다. 최소값은 1입니다.");
+        }
 
-            DrawStatSettingsTable(preset, width, ref y);
+        private void DrawPresetCommonSettings(EquipmentDefPreset preset, float width, ref float y)
+        {
             DrawThingCategorySettings(preset, width, ref y);
-            DrawCraftingSettings(preset, width, ref y);
 
             Rect tradeTagsCheck = new Rect(0f, y, width, 24f);
             DrawCheckboxWithLabel(tradeTagsCheck,
@@ -361,70 +462,67 @@ namespace Lilly.EquipmentDefPresetCreator.UI
             DrawStringList("Trade Tags", preset.TradeTags,
                 BuildStringTagValues(false),
                 ref tradeTagSearch, width, ref y);
+        }
 
-            if (preset.Target != EquipmentPresetTarget.Weapon)
-            {
-                Section("의류 전용 설정", width, ref y);
-                Rect apparelTagsCheck = new Rect(0f, y, width, 24f);
-                DrawCheckboxWithLabel(apparelTagsCheck,
-                    "Apparel Tags 교체", ref preset.ReplaceApparelTags);
-                TooltipHandler.TipRegion(apparelTagsCheck,
-                    "켜면 생성 의류의 Apparel Tags를 아래 선택 목록으로 교체합니다. 끄면 원본 태그를 유지합니다.");
-                y += 26f;
-                DrawStringList("Apparel Tags", preset.ApparelTags,
-                    BuildStringTagValues(true),
-                    ref apparelTagSearch, width, ref y);
+        private void DrawPresetApparelSettings(EquipmentDefPreset preset, float width, ref float y)
+        {
+            Section("의류 전용 설정", width, ref y);
+            Rect apparelTagsCheck = new Rect(0f, y, width, 24f);
+            DrawCheckboxWithLabel(apparelTagsCheck,
+                "Apparel Tags 교체", ref preset.ReplaceApparelTags);
+            TooltipHandler.TipRegion(apparelTagsCheck,
+                "켜면 생성 의류의 Apparel Tags를 아래 선택 목록으로 교체합니다. 끄면 원본 태그를 유지합니다.");
+            y += 26f;
+            DrawStringList("Apparel Tags", preset.ApparelTags,
+                BuildStringTagValues(true),
+                ref apparelTagSearch, width, ref y);
 
-                Rect coveredPartsCheck = new Rect(0f, y, width, 24f);
-                DrawCheckboxWithLabel(coveredPartsCheck,
-                    "Covered Body Parts 교체", ref preset.ReplaceBodyPartGroups);
-                TooltipHandler.TipRegion(coveredPartsCheck,
-                    "생성 의류가 가리는 신체 부위 그룹을 아래 선택 목록으로 교체합니다. 끄면 원본 설정을 유지합니다.");
-                y += 26f;
-                DrawDefList("BodyPartGroupDef", preset.BodyPartGroupDefNames,
-                    DefDatabase<BodyPartGroupDef>.AllDefsListForReading,
-                    ref bodyPartGroupSearch, width, ref y);
+            Rect coveredPartsCheck = new Rect(0f, y, width, 24f);
+            DrawCheckboxWithLabel(coveredPartsCheck,
+                "Covered Body Parts 교체", ref preset.ReplaceBodyPartGroups);
+            TooltipHandler.TipRegion(coveredPartsCheck,
+                "생성 의류가 가리는 신체 부위 그룹을 아래 선택 목록으로 교체합니다. 끄면 원본 설정을 유지합니다.");
+            y += 26f;
+            DrawDefList("BodyPartGroupDef", preset.BodyPartGroupDefNames,
+                DefDatabase<BodyPartGroupDef>.AllDefsListForReading,
+                ref bodyPartGroupSearch, width, ref y);
 
-                Rect apparelLayersCheck = new Rect(0f, y, width, 24f);
-                DrawCheckboxWithLabel(apparelLayersCheck,
-                    "Apparel Layers 교체", ref preset.ReplaceApparelLayers);
-                TooltipHandler.TipRegion(apparelLayersCheck,
-                    "생성 의류의 ApparelLayerDef 목록을 아래 선택 항목으로 교체합니다. 끄면 원본 레이어를 유지합니다.");
-                y += 26f;
-                DrawDefList("ApparelLayerDef", preset.ApparelLayerDefNames,
-                    DefDatabase<ApparelLayerDef>.AllDefsListForReading,
-                    ref apparelLayerSearch, width, ref y);
-                DrawManualDefNameEntry("ApparelLayerDefName 직접 추가", preset.ApparelLayerDefNames,
-                    ref apparelLayerManualInput, width, ref y);
-            }
+            Rect apparelLayersCheck = new Rect(0f, y, width, 24f);
+            DrawCheckboxWithLabel(apparelLayersCheck,
+                "Apparel Layers 교체", ref preset.ReplaceApparelLayers);
+            TooltipHandler.TipRegion(apparelLayersCheck,
+                "생성 의류의 ApparelLayerDef 목록을 아래 선택 항목으로 교체합니다. 끄면 원본 레이어를 유지합니다.");
+            y += 26f;
+            DrawDefList("ApparelLayerDef", preset.ApparelLayerDefNames,
+                DefDatabase<ApparelLayerDef>.AllDefsListForReading,
+                ref apparelLayerSearch, width, ref y);
+            DrawManualDefNameEntry("ApparelLayerDefName 직접 추가", preset.ApparelLayerDefNames,
+                ref apparelLayerManualInput, width, ref y);
+        }
 
-            if (preset.Target != EquipmentPresetTarget.Apparel)
-            {
-                Section("무기 전용 설정", width, ref y);
-                DrawFloatOverride("근접 Tool 공격력", ref preset.OverrideMeleePower, ref preset.MeleePower, width, ref y,
-                    "복사된 무기의 모든 근접 Tool에 적용할 공격력(power)입니다.");
-                DrawFloatOverride("근접 Tool 방어 관통", ref preset.OverrideMeleeArmorPenetration,
-                    ref preset.MeleeArmorPenetration, width, ref y,
-                    "복사된 무기의 모든 근접 Tool에 적용할 방어 관통 값입니다.");
-                DrawFloatOverride("근접 Tool 재사용 대기", ref preset.OverrideMeleeCooldown,
-                    ref preset.MeleeCooldown, width, ref y,
-                    "복사된 무기의 모든 근접 Tool에 적용할 재사용 대기 시간(초)입니다.");
-                DrawFloatOverride("원거리 사거리", ref preset.OverrideRangedRange,
-                    ref preset.RangedRange, width, ref y,
-                    "복사된 무기의 원거리 Verb에 적용할 사거리입니다. 근접 Verb에는 적용하지 않습니다.");
-                DrawIntOverride("점사 횟수", ref preset.OverrideBurstShotCount,
-                    ref preset.BurstShotCount, width, ref y,
-                    "원거리 Verb 한 번의 공격에서 발사할 탄 수입니다. 최소 1입니다.");
-                DrawFloatOverride("원거리 준비 시간", ref preset.OverrideRangedWarmup,
-                    ref preset.RangedWarmup, width, ref y,
-                    "원거리 Verb의 발사 전 준비 시간입니다. 단위는 초입니다.");
-                DrawFloatOverride("원거리 재사용 대기", ref preset.OverrideRangedCooldown,
-                    ref preset.RangedCooldown, width, ref y,
-                    "원거리 Verb의 공격 후 기본 재사용 대기 시간입니다. 단위는 초입니다.");
-            }
-
-            editorContentHeight = Mathf.Max(6000f, y + 60f);
-            Widgets.EndScrollView();
+        private void DrawPresetWeaponSettings(EquipmentDefPreset preset, float width, ref float y)
+        {
+            Section("무기 전용 설정", width, ref y);
+            DrawFloatOverride("근접 Tool 공격력", ref preset.OverrideMeleePower, ref preset.MeleePower, width, ref y,
+                "복사된 무기의 모든 근접 Tool에 적용할 공격력(power)입니다.");
+            DrawFloatOverride("근접 Tool 방어 관통", ref preset.OverrideMeleeArmorPenetration,
+                ref preset.MeleeArmorPenetration, width, ref y,
+                "복사된 무기의 모든 근접 Tool에 적용할 방어 관통 값입니다.");
+            DrawFloatOverride("근접 Tool 재사용 대기", ref preset.OverrideMeleeCooldown,
+                ref preset.MeleeCooldown, width, ref y,
+                "복사된 무기의 모든 근접 Tool에 적용할 재사용 대기 시간(초)입니다.");
+            DrawFloatOverride("원거리 사거리", ref preset.OverrideRangedRange,
+                ref preset.RangedRange, width, ref y,
+                "복사된 무기의 원거리 Verb에 적용할 사거리입니다. 근접 Verb에는 적용하지 않습니다.");
+            DrawIntOverride("점사 횟수", ref preset.OverrideBurstShotCount,
+                ref preset.BurstShotCount, width, ref y,
+                "원거리 Verb 한 번의 공격에서 발사할 탄 수입니다. 최소 1입니다.");
+            DrawFloatOverride("원거리 준비 시간", ref preset.OverrideRangedWarmup,
+                ref preset.RangedWarmup, width, ref y,
+                "원거리 Verb의 발사 전 준비 시간입니다. 단위는 초입니다.");
+            DrawFloatOverride("원거리 재사용 대기", ref preset.OverrideRangedCooldown,
+                ref preset.RangedCooldown, width, ref y,
+                "원거리 Verb의 공격 후 기본 재사용 대기 시간입니다. 단위는 초입니다.");
         }
 
         private void DrawThingCategorySettings(EquipmentDefPreset preset, float width, ref float y)
@@ -917,7 +1015,7 @@ namespace Lilly.EquipmentDefPresetCreator.UI
         {
             var options = new List<FloatMenuOption>
             {
-                new FloatMenuOption("전체 모드", () => { selectedStatModFilter = AllStatModsFilter; editorScroll = Vector2.zero; })
+                new FloatMenuOption("전체 모드", () => { selectedStatModFilter = AllStatModsFilter; editorScrollByTab[PresetEditorTab.Stats] = Vector2.zero; })
             };
             var mods = DefDatabase<StatDef>.AllDefsListForReading.Where(stat => stat != null)
                 .Select(stat => new { Key = GetStatModKey(stat), Label = GetStatModLabel(stat) })
@@ -928,7 +1026,7 @@ namespace Lilly.EquipmentDefPresetCreator.UI
             {
                 string key = item.Key;
                 string label = item.Label;
-                options.Add(new FloatMenuOption(label, () => { selectedStatModFilter = key; editorScroll = Vector2.zero; }));
+                options.Add(new FloatMenuOption(label, () => { selectedStatModFilter = key; editorScrollByTab[PresetEditorTab.Stats] = Vector2.zero; }));
             }
             Find.WindowStack.Add(new FloatMenu(options, "StatDef 출처 모드"));
         }
