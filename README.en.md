@@ -91,7 +91,7 @@ Melee Tool overrides apply to every copied Tool. Ranged Verb overrides apply to 
 - Existing DefNames are never overwritten; collisions are logged and skipped.
 - Missing source Defs or StatDefs are skipped.
 - Generated Defs are registered after loading completes. At the next game start, the generator reads each preset's saved source equipment list directly. On upgrade, only entries that were actually in the old pending queue are migrated as active targets; checked-but-not-queued sources are not unexpectedly generated.
-- Implied crafting recipes are registered for generated equipment when the source supports recipe generation.
+- Both implied recipes generated from `ThingDef.recipeMaker` and explicitly-authored `RecipeDef` entries whose products include the source equipment are cloned. The generated recipe replaces only the source product with the cloned equipment and preserves ingredients, filters, skill/research requirements, and other outputs. The preset's keep/add/replace/disable worktable mode is applied to both recipe types.
 
 ## Initial-release limitations
 

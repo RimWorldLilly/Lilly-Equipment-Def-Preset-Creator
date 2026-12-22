@@ -26,6 +26,28 @@ namespace Lilly.EquipmentDefPresetCreator.Generation
         private static readonly FieldInfo ThingDefVerbsField =
             typeof(ThingDef).GetField("verbs", BindingFlags.Instance | BindingFlags.NonPublic);
 
+        private static readonly FieldInfo RecipeDefWorkerCache =
+            typeof(RecipeDef).GetField("workerInt", BindingFlags.Instance | BindingFlags.NonPublic);
+        private static readonly FieldInfo RecipeDefWorkerCounterCache =
+            typeof(RecipeDef).GetField("workerCounterInt", BindingFlags.Instance | BindingFlags.NonPublic);
+        private static readonly FieldInfo RecipeDefIngredientValueGetterCache =
+            typeof(RecipeDef).GetField("ingredientValueGetterInt", BindingFlags.Instance | BindingFlags.NonPublic);
+        private static readonly FieldInfo RecipeDefUiIconThing =
+            typeof(RecipeDef).GetField("uiIconThing", BindingFlags.Instance | BindingFlags.NonPublic);
+        private static readonly FieldInfo RecipeDefCachedIcon =
+            typeof(RecipeDef).GetField("cachedIcon", BindingFlags.Instance | BindingFlags.NonPublic);
+        private static readonly FieldInfo RecipeDefResolvedCachedIcon =
+            typeof(RecipeDef).GetField("resolvedCachedIcon", BindingFlags.Instance | BindingFlags.NonPublic);
+        private static readonly FieldInfo RecipeDefSurgeryCache =
+            typeof(RecipeDef).GetField("isSurgeryCached", BindingFlags.Instance | BindingFlags.NonPublic);
+
+        private sealed class GeneratedEquipmentEntry
+        {
+            public ThingDef Source;
+            public ThingDef Clone;
+            public EquipmentDefPreset Preset;
+        }
+
         public static void Generate(EquipmentDefPresetSettings settings, ModContentPack content)
         {
             if (settings == null || content == null)
@@ -35,6 +57,7 @@ namespace Lilly.EquipmentDefPresetCreator.Generation
             var usedHashes = new HashSet<ushort>(
                 DefDatabase<ThingDef>.AllDefsListForReading.Select(x => x.shortHash));
             var generatedDefs = new List<ThingDef>();
+            var generatedEntries = new List<GeneratedEquipmentEntry>();
 
             foreach (EquipmentDefPreset preset in settings.Presets.Where(item => item != null))
             {
@@ -85,6 +108,12 @@ namespace Lilly.EquipmentDefPresetCreator.Generation
                         DefDatabase<ThingDef>.Add(clone);
                         clone.PostSetIndices();
                         generatedDefs.Add(clone);
+                        generatedEntries.Add(new GeneratedEquipmentEntry
+                        {
+                            Source = source,
+                            Clone = clone,
+                            Preset = preset
+                        });
 
                         Log.Message("[Lilly Equipment Def Preset Creator] 장비 Def 생성: "
                             + source.defName + " -> " + clone.defName + " / " + preset.Name);
@@ -101,7 +130,7 @@ namespace Lilly.EquipmentDefPresetCreator.Generation
                 return;
 
             RefreshThingCategoryCaches(generatedDefs);
-            GenerateRecipeDefs(generatedDefs);
+            GenerateRecipeDefs(generatedEntries);
             DefDatabase<ThingDef>.InitializeShortHashDictionary();
             ApparelProperties.ResetStaticData();
             PawnApparelGenerator.Reset();
@@ -510,7 +539,9 @@ namespace Lilly.EquipmentDefPresetCreator.Generation
                 case EquipmentRecipeUserMode.Replace:
                     if (clone.recipeMaker == null)
                     {
-                        Log.Warning("[Lilly Equipment Def Preset Creator] 원본에 recipeMaker가 없어 제작대를 변경할 수 없습니다: "
+                        // Some mods define crafting through explicit RecipeDefs instead of recipeMaker.
+                        // Those recipes are copied separately after all equipment Defs have been created.
+                        Log.Message("[Lilly Equipment Def Preset Creator] recipeMaker가 없습니다. 별도 RecipeDef 연결을 확인합니다: "
                             + clone.defName);
                         break;
                     }
@@ -582,16 +613,22 @@ namespace Lilly.EquipmentDefPresetCreator.Generation
             StorageSettings.ResetStaticData();
         }
 
-        private static void GenerateRecipeDefs(List<ThingDef> generatedDefs)
+        private static void GenerateRecipeDefs(List<GeneratedEquipmentEntry> generatedEntries)
         {
-            var generatedSet = new HashSet<ThingDef>(generatedDefs);
-            var usedRecipeHashes = new HashSet<ushort>(
-                DefDatabase<RecipeDef>.AllDefsListForReading
-                    .Where(recipe => recipe != null).Select(recipe => recipe.shortHash));
+            if (generatedEntries == null || generatedEntries.Count == 0)
+                return;
+
+            var generatedSet = new HashSet<ThingDef>(
+                generatedEntries.Where(entry => entry?.Clone != null).Select(entry => entry.Clone));
+            // Keep a snapshot of the recipes that existed before registering any generated recipes.
+            // This lets us copy explicitly-authored RecipeDefs without accidentally cloning our own additions.
+            List<RecipeDef> sourceRecipes = DefDatabase<RecipeDef>.AllDefsListForReading
+                .Where(recipe => recipe != null).ToList();
+            var usedRecipeHashes = new HashSet<ushort>(sourceRecipes.Select(recipe => recipe.shortHash));
             int generatedRecipeCount = 0;
 
-            // Implied recipes are normally generated before Def references and short hashes are finalized.
-            // These recipes are added later, so complete the registration steps explicitly.
+            // First use the same implied-recipe path as Lilly Apparel Stat Cloner.
+            // RecipeDefGenerator builds recipes from ThingDef.recipeMaker and copies its recipeUsers.
             foreach (RecipeDef recipe in RecipeDefGenerator.ImpliedRecipeDefs())
             {
                 if (recipe == null || recipe.products == null
@@ -610,19 +647,6 @@ namespace Lilly.EquipmentDefPresetCreator.Generation
                     ThingDef generatedProduct = recipe.products
                         .Where(product => product != null && generatedSet.Contains(product.thingDef))
                         .Select(product => product.thingDef).FirstOrDefault();
-
-                    // RecipeDefGenerator copies recipeUsers from the cloned ThingDef's recipeMaker.
-                    // Re-apply that list here so the late-created recipe is explicitly associated with
-                    // every selected worktable before the worktable recipe caches are rebuilt.
-                    if (generatedProduct?.recipeMaker?.recipeUsers != null)
-                    {
-                        recipe.recipeUsers ??= new List<ThingDef>();
-                        foreach (ThingDef workTable in generatedProduct.recipeMaker.recipeUsers)
-                        {
-                            if (workTable != null && !recipe.recipeUsers.Contains(workTable))
-                                recipe.recipeUsers.Add(workTable);
-                        }
-                    }
 
                     recipe.shortHash = CreateUniqueShortHash(recipe.defName, usedRecipeHashes);
                     DefGenerator.AddImpliedDef<RecipeDef>(recipe);
@@ -653,12 +677,17 @@ namespace Lilly.EquipmentDefPresetCreator.Generation
                 }
             }
 
+            // Some apparel/weapon mods define their crafting recipes as standalone RecipeDefs
+            // and leave ThingDef.recipeMaker null. The previous implied-only implementation
+            // could never generate a recipe for those items, even when a worktable was selected.
+            foreach (GeneratedEquipmentEntry entry in generatedEntries)
+                generatedRecipeCount += GenerateExplicitRecipeDefs(entry, sourceRecipes, usedRecipeHashes);
+
             if (generatedRecipeCount > 0)
             {
-                // ThingDefs and RecipeDefs use separate short-hash databases.
                 DefDatabase<RecipeDef>.InitializeShortHashDictionary();
             }
-            else if (generatedDefs.Any(def => def != null && def.recipeMaker != null))
+            else if (generatedEntries.Any(entry => entry?.Clone?.recipeMaker != null))
             {
                 Log.Warning("[Lilly Equipment Def Preset Creator] 복제 장비에는 recipeMaker가 있지만 등록할 레시피를 만들지 못했습니다. "
                     + "원본 장비의 recipeMaker 및 기존 RecipeDef 연결을 확인하세요.");
@@ -672,6 +701,236 @@ namespace Lilly.EquipmentDefPresetCreator.Generation
                     ThingDefAllRecipesCache.SetValue(def, null);
                 }
             }
+        }
+
+        private static int GenerateExplicitRecipeDefs(
+            GeneratedEquipmentEntry entry,
+            List<RecipeDef> sourceRecipes,
+            HashSet<ushort> usedRecipeHashes)
+        {
+            if (entry?.Source == null || entry.Clone == null || entry.Preset == null
+                || entry.Preset.RecipeUserMode == EquipmentRecipeUserMode.None)
+                return 0;
+
+            List<RecipeDef> matchingRecipes = sourceRecipes
+                .Where(recipe => recipe != null && recipe.products != null
+                    && recipe.products.Any(product => product != null && product.thingDef == entry.Source))
+                .ToList();
+
+            int generatedCount = 0;
+            foreach (RecipeDef sourceRecipe in matchingRecipes)
+            {
+                // The recipeMaker path above already produces Make_<defName> and Make_<defName>Bulk.
+                if (entry.Source.recipeMaker != null && IsImpliedRecipeFor(sourceRecipe, entry.Source))
+                    continue;
+
+                string generatedRecipeName = SanitizeDefName(
+                    "Lilly_CloneRecipe_" + sourceRecipe.defName + "_" + entry.Clone.defName);
+                if (DefDatabase<RecipeDef>.GetNamedSilentFail(generatedRecipeName) != null)
+                {
+                    Log.Warning("[Lilly Equipment Def Preset Creator] 복제 레시피 이름이 이미 존재합니다: "
+                        + generatedRecipeName);
+                    continue;
+                }
+
+                try
+                {
+                    RecipeDef generatedRecipe = CloneExplicitRecipeDef(
+                        sourceRecipe, entry.Source, entry.Clone, entry.Preset, generatedRecipeName);
+                    generatedRecipe.shortHash = CreateUniqueShortHash(generatedRecipe.defName, usedRecipeHashes);
+                    DefGenerator.AddImpliedDef<RecipeDef>(generatedRecipe);
+                    generatedRecipe.ResolveReferences();
+                    generatedRecipe.PostSetIndices();
+                    generatedCount++;
+
+                    string users = generatedRecipe.recipeUsers == null || generatedRecipe.recipeUsers.Count == 0
+                        ? "(작업대 지정 없음)"
+                        : string.Join(", ", generatedRecipe.recipeUsers
+                            .Where(user => user != null)
+                            .Select(user => user.defName));
+                    Log.Message("[Lilly Equipment Def Preset Creator] 별도 레시피 복제: "
+                        + sourceRecipe.defName + " -> " + generatedRecipe.defName
+                        + " / 작업대: " + users);
+                    if (generatedRecipe.recipeUsers == null || generatedRecipe.recipeUsers.Count == 0)
+                    {
+                        Log.Warning("[Lilly Equipment Def Preset Creator] 복제 레시피에 사용할 작업대가 없습니다: "
+                            + generatedRecipe.defName);
+                    }
+                }
+                catch (Exception ex)
+                {
+                    Log.Error("[Lilly Equipment Def Preset Creator] 별도 레시피 복제 실패: "
+                        + sourceRecipe.defName + " -> " + generatedRecipeName + "\n" + ex);
+                }
+            }
+
+            if (entry.Clone.recipeMaker == null && matchingRecipes.Count == 0)
+            {
+                Log.Warning("[Lilly Equipment Def Preset Creator] 원본 장비에 recipeMaker와 결과물 RecipeDef가 모두 없습니다: "
+                    + entry.Source.defName);
+            }
+
+            return generatedCount;
+        }
+
+        private static bool IsImpliedRecipeFor(RecipeDef recipe, ThingDef source)
+        {
+            if (recipe == null || source == null)
+                return false;
+
+            string prefix = "Make_" + source.defName;
+            return string.Equals(recipe.defName, prefix, StringComparison.Ordinal)
+                || recipe.defName.StartsWith(prefix + "Bulk", StringComparison.Ordinal);
+        }
+
+        private static RecipeDef CloneExplicitRecipeDef(
+            RecipeDef sourceRecipe,
+            ThingDef sourceProduct,
+            ThingDef generatedProduct,
+            EquipmentDefPreset preset,
+            string generatedRecipeName)
+        {
+            var clone = (RecipeDef)MemberwiseCloneMethod.Invoke(sourceRecipe, null);
+            clone.defName = generatedRecipeName;
+            clone.modContentPack = generatedProduct.modContentPack;
+            clone.generated = true;
+            clone.shortHash = 0;
+            clone.index = ushort.MaxValue;
+
+            clone.products = sourceRecipe.products == null
+                ? new List<ThingDefCountClass>()
+                : sourceRecipe.products.Select(product =>
+                {
+                    if (product == null)
+                        return null;
+
+                    var copiedProduct = (ThingDefCountClass)MemberwiseCloneMethod.Invoke(product, null);
+                    if (copiedProduct.thingDef == sourceProduct)
+                        copiedProduct.thingDef = generatedProduct;
+                    return copiedProduct;
+                }).ToList();
+
+            clone.ingredients = sourceRecipe.ingredients == null
+                ? new List<IngredientCount>()
+                : sourceRecipe.ingredients.Select(ingredient =>
+                {
+                    if (ingredient == null)
+                        return null;
+
+                    var copiedIngredient = (IngredientCount)MemberwiseCloneMethod.Invoke(ingredient, null);
+                    copiedIngredient.filter = CloneRecipeThingFilter(ingredient.filter);
+                    return copiedIngredient;
+                }).ToList();
+
+            clone.fixedIngredientFilter = CloneRecipeThingFilter(sourceRecipe.fixedIngredientFilter)
+                ?? new ThingFilter();
+            clone.defaultIngredientFilter = CloneRecipeThingFilter(sourceRecipe.defaultIngredientFilter);
+            clone.skillRequirements = sourceRecipe.skillRequirements == null
+                ? null
+                : sourceRecipe.skillRequirements.Select(skill => skill == null
+                    ? null
+                    : (SkillRequirement)MemberwiseCloneMethod.Invoke(skill, null)).ToList();
+            clone.recipeUsers = GetExplicitRecipeUsers(sourceRecipe, preset);
+
+            clone.forceHiddenSpecialFilters = CloneList(sourceRecipe.forceHiddenSpecialFilters);
+            clone.appliedOnFixedBodyParts = CloneList(sourceRecipe.appliedOnFixedBodyParts);
+            clone.appliedOnFixedBodyPartGroups = CloneList(sourceRecipe.appliedOnFixedBodyPartGroups);
+            clone.incompatibleWithHediffTags = CloneList(sourceRecipe.incompatibleWithHediffTags);
+            clone.memePrerequisitesAny = CloneList(sourceRecipe.memePrerequisitesAny);
+            clone.researchPrerequisites = CloneList(sourceRecipe.researchPrerequisites);
+            clone.factionPrerequisiteTags = CloneList(sourceRecipe.factionPrerequisiteTags);
+            clone.mutantPrerequisite = CloneList(sourceRecipe.mutantPrerequisite);
+            clone.mutantBlacklist = CloneList(sourceRecipe.mutantBlacklist);
+            clone.specialProducts = CloneList(sourceRecipe.specialProducts);
+            clone.descriptionHyperlinks = sourceRecipe.descriptionHyperlinks == null
+                ? null
+                : sourceRecipe.descriptionHyperlinks.Select(link =>
+                {
+                    if (link == null)
+                        return null;
+
+                    var copiedLink = (DefHyperlink)MemberwiseCloneMethod.Invoke(link, null);
+                    if (copiedLink.def == sourceProduct)
+                        copiedLink.def = generatedProduct;
+                    return copiedLink;
+                }).ToList();
+
+            string sourceLabel = sourceProduct.label.NullOrEmpty()
+                ? sourceProduct.defName : sourceProduct.label;
+            string generatedLabel = generatedProduct.label.NullOrEmpty()
+                ? generatedProduct.defName : generatedProduct.label;
+            if (!sourceRecipe.label.NullOrEmpty())
+            {
+                clone.label = sourceRecipe.label.IndexOf(sourceLabel, StringComparison.OrdinalIgnoreCase) >= 0
+                    ? sourceRecipe.label.Replace(sourceLabel, generatedLabel)
+                    : sourceRecipe.label + " (" + generatedLabel + ")";
+            }
+            if (!sourceRecipe.jobString.NullOrEmpty()
+                && sourceRecipe.jobString.IndexOf(sourceLabel, StringComparison.OrdinalIgnoreCase) >= 0)
+            {
+                clone.jobString = sourceRecipe.jobString.Replace(sourceLabel, generatedLabel);
+            }
+
+            ThingDef uiIconThing = RecipeDefUiIconThing?.GetValue(sourceRecipe) as ThingDef;
+            if (uiIconThing == sourceProduct)
+                RecipeDefUiIconThing.SetValue(clone, generatedProduct);
+
+            RecipePremultipliedSmallIngredients?.SetValue(clone, null);
+            RecipeDefWorkerCache?.SetValue(clone, null);
+            RecipeDefWorkerCounterCache?.SetValue(clone, null);
+            RecipeDefIngredientValueGetterCache?.SetValue(clone, null);
+            RecipeDefCachedIcon?.SetValue(clone, null);
+            RecipeDefResolvedCachedIcon?.SetValue(clone, false);
+            RecipeDefSurgeryCache?.SetValue(clone, null);
+
+            return clone;
+        }
+
+        private static List<ThingDef> GetExplicitRecipeUsers(
+            RecipeDef sourceRecipe,
+            EquipmentDefPreset preset)
+        {
+            var originalUsers = sourceRecipe.AllRecipeUsers
+                .Where(user => user != null).Distinct().ToList();
+            var selectedUsers = new List<ThingDef>();
+
+            foreach (string defName in preset.RecipeUserDefNames ?? Enumerable.Empty<string>())
+            {
+                ThingDef workTable = DefDatabase<ThingDef>.GetNamedSilentFail(defName);
+                if (workTable != null && workTable.IsWorkTable && !selectedUsers.Contains(workTable))
+                    selectedUsers.Add(workTable);
+            }
+
+            switch (preset.RecipeUserMode)
+            {
+                case EquipmentRecipeUserMode.Replace:
+                    return selectedUsers;
+                case EquipmentRecipeUserMode.Add:
+                    foreach (ThingDef workTable in selectedUsers)
+                    {
+                        if (!originalUsers.Contains(workTable))
+                            originalUsers.Add(workTable);
+                    }
+                    return originalUsers;
+                case EquipmentRecipeUserMode.KeepOriginal:
+                default:
+                    return originalUsers;
+            }
+        }
+
+        private static ThingFilter CloneRecipeThingFilter(ThingFilter source)
+        {
+            if (source == null)
+                return null;
+
+            var clone = new ThingFilter();
+            clone.CopyAllowancesFrom(source);
+            return clone;
+        }
+
+        private static List<T> CloneList<T>(List<T> source)
+        {
+            return source == null ? null : new List<T>(source);
         }
 
         private static ushort CreateUniqueShortHash(string defName, HashSet<ushort> used)
