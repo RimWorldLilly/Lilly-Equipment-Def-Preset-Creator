@@ -59,6 +59,7 @@ namespace Lilly.EquipmentDefPresetCreator.UI
         private List<EquipmentStatOverride> copiedStatBases;
         private List<EquipmentStatOverride> copiedStatFactors;
         private List<EquipmentStatOverride> copiedStatOffsets;
+        private bool copiedClearOriginalStats;
         private bool hasCopiedCommonStats;
         private EquipmentDefPreset copiedTabPresetSnapshot;
         private string copiedTabPresetType;
@@ -514,6 +515,7 @@ namespace Lilly.EquipmentDefPresetCreator.UI
                     break;
                 case PresetEditorTab.Stats:
                     target.StatBases = CloneStats(source.StatBases); target.StatFactors = CloneStats(source.StatFactors); target.StatOffsets = CloneStats(source.StatOffsets);
+                    target.ClearOriginalStats = source.ClearOriginalStats;
                     break;
                 case PresetEditorTab.ThingCategory:
                     target.OverrideThingCategories = source.OverrideThingCategories; target.UseLillyEquipmentPresetCategory = source.UseLillyEquipmentPresetCategory;
@@ -1282,6 +1284,15 @@ namespace Lilly.EquipmentDefPresetCreator.UI
             TooltipHandler.TipRegion(summaryRect, "현재 프리셋에서 활성화된 Base / Factor / Offset 항목 수입니다.");
             y += 27f;
 
+            Rect clearOriginalStatsRect = new Rect(0f, y, width, 24f);
+            DrawCheckboxWithLabel(clearOriginalStatsRect,
+                "원본의 모든 스탯 제거 후 체크한 항목만 추가", ref preset.ClearOriginalStats);
+            TooltipHandler.TipRegion(clearOriginalStatsRect,
+                "켜면 복제 시 원본 ThingDef의 statBases와 equippedStatOffsets를 먼저 비웁니다. "
+                + "그 다음 이 표에서 체크한 Base / Factor / Offset만 생성 장비에 적용합니다. "
+                + "끄면 원본의 기본 스탯과 착용 보정값을 유지하면서 체크한 항목만 덮어씁니다.");
+            y += 27f;
+
             const float gap = 3f;
             float unit = Mathf.Max(1f, (width - gap * 3f) / 6f);
             float nameWidth = unit * 3f;
@@ -1341,6 +1352,7 @@ namespace Lilly.EquipmentDefPresetCreator.UI
             copiedStatBases = CloneStats(preset.StatBases);
             copiedStatFactors = CloneStats(preset.StatFactors);
             copiedStatOffsets = CloneStats(preset.StatOffsets);
+            copiedClearOriginalStats = preset.ClearOriginalStats;
             hasCopiedCommonStats = true;
             Messages.Message("공통 스탯을 임시 복사했습니다.", MessageTypeDefOf.PositiveEvent, false);
         }
@@ -1356,6 +1368,7 @@ namespace Lilly.EquipmentDefPresetCreator.UI
             preset.StatBases = CloneStats(copiedStatBases);
             preset.StatFactors = CloneStats(copiedStatFactors);
             preset.StatOffsets = CloneStats(copiedStatOffsets);
+            preset.ClearOriginalStats = copiedClearOriginalStats;
             statNumericBuffers.Clear();
             mod.WriteSettings();
         }
@@ -1381,6 +1394,7 @@ namespace Lilly.EquipmentDefPresetCreator.UI
             saved.StatBases = CloneStats(preset.StatBases);
             saved.StatFactors = CloneStats(preset.StatFactors);
             saved.StatOffsets = CloneStats(preset.StatOffsets);
+            saved.ClearOriginalStats = preset.ClearOriginalStats;
             mod.WriteSettings();
             Messages.Message("공통 스탯 템플릿을 저장했습니다: " + name, MessageTypeDefOf.PositiveEvent, false);
         }
@@ -1398,12 +1412,14 @@ namespace Lilly.EquipmentDefPresetCreator.UI
                 .Select(item => new FloatMenuOption(
                     item.Name + " (Base " + CountEnabledEntries(item.StatBases)
                     + " / Factor " + CountEnabledEntries(item.StatFactors)
-                    + " / Offset " + CountEnabledEntries(item.StatOffsets) + ")",
+                    + " / Offset " + CountEnabledEntries(item.StatOffsets)
+                    + (item.ClearOriginalStats ? " / 원본 스탯 제거" : "") + ")",
                     () =>
                     {
                         preset.StatBases = CloneStats(item.StatBases);
                         preset.StatFactors = CloneStats(item.StatFactors);
                         preset.StatOffsets = CloneStats(item.StatOffsets);
+                        preset.ClearOriginalStats = item.ClearOriginalStats;
                         commonStatPresetName = item.Name;
                         statNumericBuffers.Clear();
                         mod.WriteSettings();
@@ -1543,7 +1559,9 @@ namespace Lilly.EquipmentDefPresetCreator.UI
 
             StatDef stat = DefDatabase<StatDef>.GetNamedSilentFail(name);
             string label = stat?.LabelCap.ToString() ?? name;
-            Rect labelRect = new Rect(x + valueWidth + gap, rowY, nameWidth, 32f);
+            const float removeButtonWidth = 28f;
+            Rect labelRect = new Rect(x + valueWidth + gap, rowY,
+                Mathf.Max(24f, nameWidth - removeButtonWidth - 3f), 32f);
             GameFont oldFont = Text.Font;
             TextAnchor oldAnchor = Text.Anchor;
             bool oldWrap = Text.WordWrap;
@@ -1556,6 +1574,22 @@ namespace Lilly.EquipmentDefPresetCreator.UI
             Text.Font = oldFont;
             TooltipHandler.TipRegion(labelRect,
                 "표시 이름: " + label + "\nStatDefName: " + name + "\n\n" + (stat?.description ?? ""));
+
+            Rect removeRect = new Rect(labelRect.xMax + 2f, rowY + 5f, removeButtonWidth, 22f);
+            if (Widgets.ButtonText(removeRect, "X"))
+            {
+                RemoveStatEntry(preset.StatBases, name);
+                RemoveStatEntry(preset.StatFactors, name);
+                RemoveStatEntry(preset.StatOffsets, name);
+                statNumericBuffers.Remove("Base:" + name);
+                statNumericBuffers.Remove("Factor:" + name);
+                statNumericBuffers.Remove("Offset:" + name);
+                mod.WriteSettings();
+                Messages.Message(label + " [" + name + "] 스탯 설정을 제거했습니다.",
+                    MessageTypeDefOf.PositiveEvent, false);
+            }
+            TooltipHandler.TipRegion(removeRect,
+                "이 StatDef의 Base / Factor / Offset 설정을 모두 제거합니다. StatDef 자체를 게임에서 삭제하지는 않습니다.");
             y += 34f;
         }
 
@@ -2806,6 +2840,7 @@ namespace Lilly.EquipmentDefPresetCreator.UI
                 StatBases = CloneStats(p.StatBases),
                 StatFactors = CloneStats(p.StatFactors),
                 StatOffsets = CloneStats(p.StatOffsets),
+                ClearOriginalStats = p.ClearOriginalStats,
                 SelectedSourceDefNames = new List<string>(p.SelectedSourceDefNames ?? new List<string>()),
                 ReplaceTradeTags = p.ReplaceTradeTags,
                 TradeTags = new List<string>(p.TradeTags),

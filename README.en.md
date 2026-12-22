@@ -47,13 +47,13 @@ Generated equipment receives its own cloned GraphicData configuration, but share
 
 - DefName prefix, label suffix, custom description
 - Stack limit
-- Stat Bases / Stat Factors / Stat Offsets appear together in one row per StatDef, with independent enable checkboxes and values.
+- Stat Bases / Stat Factors / Stat Offsets appear together in one row per StatDef, with independent enable checkboxes and values. Each row has an `X` action that removes that StatDef's Base / Factor / Offset settings together. Enable `Clear all original stats, then add checked entries` to clear the clone's existing statBases and equippedStatOffsets before applying only the checked entries.
 - Tag and Def selection lists use a two-pane layout: source mods on the left and values from the selected mod on the right. Search matches the item name, DefName, mod name, and PackageId.
 - Tag and Def pickers use a two-pane layout: source mods on the left and their values on the right. Search and selection are retained, and each list has temporary `Copy / Paste` controls and named `Save / Load` templates. Trade Tags, Apparel Tags, BodyPartGroupDef, ApparelLayerDef, ThingCategoryDef, StuffCategoryDef, crafting materials, worktables, and other lists are stored independently; only lists of the same type can be pasted or loaded into one another.
 - The left pane shows source mods with item and selected counts. The right-pane `Select All` and `Deselect` actions affect the currently selected source mod; the global actions above the search field affect all current search results. BodyPartGroupDef, ApparelLayerDef, crafting-material, and worktable lists use the same split layout. Saved values that no current Def can identify remain available under a dedicated saved-only source group.
 - Every checkbox and radio indicator appears to the left of its label.
 - Trade Tags: browse tags grouped by the mods whose equipment Defs declare them. A tag with the same name across multiple mods shares one selection state; the replace option applies the selected set.
-- Common stats can be copied and pasted between presets. Named Base / Factor / Offset templates are saved in ModSettings and remain available after restarting the game.
+- Common stats can be copied and pasted between presets. Named Base / Factor / Offset templates are saved in ModSettings and remain available after restarting the game. The clear-original-stats option is included in common-stat copy/paste and named templates.
 
 Stat Factors are applied by a Harmony patch to worn apparel and the pawn's primary weapon. Negative values follow the relevant StatDef's `applyFactorsIfNegative` setting.
 

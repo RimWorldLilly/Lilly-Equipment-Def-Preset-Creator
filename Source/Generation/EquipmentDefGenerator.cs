@@ -508,6 +508,25 @@ namespace Lilly.EquipmentDefPresetCreator.Generation
             if (preset.OverrideStackLimit)
                 clone.stackLimit = Math.Max(1, preset.StackLimit);
 
+            if (preset.ClearOriginalStats)
+            {
+                int removedBaseCount = clone.statBases?.Count ?? 0;
+                int removedOffsetCount = clone.equippedStatOffsets?.Count ?? 0;
+                if (clone.statBases == null)
+                    clone.statBases = new List<StatModifier>();
+                else
+                    clone.statBases.Clear();
+                if (clone.equippedStatOffsets == null)
+                    clone.equippedStatOffsets = new List<StatModifier>();
+                else
+                    clone.equippedStatOffsets.Clear();
+
+                Log.Message("[Lilly Equipment Def Preset Creator] 원본 스탯 초기화: "
+                    + clone.defName + " / Base " + removedBaseCount
+                    + " / Offset " + removedOffsetCount
+                    + " / 체크된 Base·Factor·Offset만 적용합니다.");
+            }
+
             ApplyStatOverrides(clone.statBases, preset.StatBases);
             ApplyStatOverrides(clone.equippedStatOffsets, preset.StatOffsets);
 

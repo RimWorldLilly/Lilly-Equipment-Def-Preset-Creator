@@ -47,13 +47,13 @@ RimWorld 1.7용 장비 Def 프리셋 제작기입니다. 기존 `Lilly-Apparel-S
 
 - DefName 접두사, Label 접미사, 설명
 - 최대 중첩 수
-- Stat Bases / Stat Factors / Stat Offsets는 StatDef별 통합 표로 표시되며, 각 항목의 체크박스와 수치를 독립적으로 편집합니다.
+- Stat Bases / Stat Factors / Stat Offsets는 StatDef별 통합 표로 표시되며, 각 항목의 체크박스와 수치를 독립적으로 편집합니다. 각 행의 `X` 버튼으로 해당 StatDef의 Base / Factor / Offset 설정을 한 번에 제거할 수 있습니다. `원본의 모든 스탯 제거 후 체크한 항목만 추가`를 켜면 복제 장비의 기존 statBases와 equippedStatOffsets를 비운 뒤 체크한 스탯만 적용합니다.
 - 태그와 Def 선택 목록은 좌우 분할형입니다. 왼쪽에는 출처 모드 목록, 오른쪽에는 선택한 모드의 태그·Def 항목을 표시합니다. 검색은 항목 이름, DefName, 모드 이름, PackageId를 대상으로 합니다.
 - 태그와 Def 목록은 왼쪽에 출처 모드, 오른쪽에 해당 모드의 항목을 표시하는 좌우 분할 선택기로 구성됩니다. 검색과 선택 상태를 유지하며, 각 목록에는 임시 `복사 / 붙여넣기`와 이름 지정 `저장 / 불러오기`가 있습니다. Trade Tags, Apparel Tags, BodyPartGroupDef, ApparelLayerDef, ThingCategoryDef, StuffCategoryDef, 제작 재료, 제작대 등 목록별로 독립 보관되며 같은 종류의 목록끼리만 붙여넣거나 불러옵니다.
 - 좌측에는 출처 모드별 항목 수와 선택 수를 표시하고, 오른쪽 상단의 `모두 선택`과 `해제` 버튼은 현재 선택된 출처 모드의 항목에 적용됩니다. 목록 위쪽의 전체 선택·해제는 현재 검색 결과 전체를 대상으로 합니다. BodyPartGroupDef, ApparelLayerDef, 제작 재료, 제작대 등에도 같은 좌우 분할 방식을 적용하며, 현재 Def에서 찾을 수 없는 저장 항목은 별도 출처 항목으로 유지합니다.
 - 체크박스와 라디오 버튼은 선택 표시를 왼쪽, 이름을 오른쪽에 배치합니다.
 - Trade Tags는 게임 내 장비 Def에 이미 등록된 태그를 모드별로 모아 여러 개 선택합니다. 동일한 태그가 여러 모드에 있으면 선택 상태를 공유하고, 선택 목록은 교체 옵션으로 적용합니다.
-- 공통 스탯의 복사/붙여넣기로 Base / Factor / Offset 세 목록을 다른 프리셋에 전달할 수 있습니다. 이름을 붙여 저장한 공통 스탯 템플릿은 ModSettings에 남아 게임 재실행 후에도 불러올 수 있습니다.
+- 공통 스탯의 복사/붙여넣기로 Base / Factor / Offset 세 목록을 다른 프리셋에 전달할 수 있습니다. 이름을 붙여 저장한 공통 스탯 템플릿은 ModSettings에 남아 게임 재실행 후에도 불러올 수 있습니다. 원본 스탯 제거 옵션도 공통 스탯의 일부로 함께 복사·붙여넣기·저장·불러오기됩니다.
 
 Stat Factor는 Harmony 패치로 착용 의류와 폰의 주 무기에 적용합니다. 음수 값 처리 여부는 해당 StatDef의 `applyFactorsIfNegative` 설정을 따릅니다.
 

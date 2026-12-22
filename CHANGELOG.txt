@@ -1,3 +1,9 @@
+v1.13.0
+- [추가] 공통 스탯 표의 각 StatDef 행에서 Base / Factor / Offset 설정을 개별 제거하는 X 버튼 추가
+- [추가] 원본 ThingDef의 statBases와 equippedStatOffsets를 비운 뒤 체크된 스탯만 적용하는 옵션 추가
+- [개선] 원본 스탯 제거 옵션을 프리셋, 탭 템플릿, 공통 스탯 복사/붙여넣기 및 이름 있는 공통 스탯 템플릿에 포함
+- [저장] 기존 설정 데이터는 새 원본 스탯 제거 옵션을 기본값 false로 불러오도록 호환
+
 v1.13.83
 - [빌드] GitHub Actions에서 컴파일한 DLL을 Assemblies 폴더에 커밋
 

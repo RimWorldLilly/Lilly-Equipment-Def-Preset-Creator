@@ -47,6 +47,7 @@ namespace Lilly.EquipmentDefPresetCreator.Settings
         public List<EquipmentStatOverride> StatBases = new List<EquipmentStatOverride>();
         public List<EquipmentStatOverride> StatFactors = new List<EquipmentStatOverride>();
         public List<EquipmentStatOverride> StatOffsets = new List<EquipmentStatOverride>();
+        public bool ClearOriginalStats;
 
         public EquipmentCommonStatPreset() { Id = Guid.NewGuid().ToString("N"); }
 
@@ -66,6 +67,7 @@ namespace Lilly.EquipmentDefPresetCreator.Settings
             Scribe_Collections.Look(ref StatBases, "statBases", LookMode.Deep);
             Scribe_Collections.Look(ref StatFactors, "statFactors", LookMode.Deep);
             Scribe_Collections.Look(ref StatOffsets, "statOffsets", LookMode.Deep);
+            Scribe_Values.Look(ref ClearOriginalStats, "clearOriginalStats", false);
             if (Scribe.mode == LoadSaveMode.PostLoadInit) EnsureDefaults();
         }
     }
@@ -147,6 +149,7 @@ namespace Lilly.EquipmentDefPresetCreator.Settings
         public List<EquipmentStatOverride> StatBases = new List<EquipmentStatOverride>();
         public List<EquipmentStatOverride> StatFactors = new List<EquipmentStatOverride>();
         public List<EquipmentStatOverride> StatOffsets = new List<EquipmentStatOverride>();
+        public bool ClearOriginalStats;
         public List<string> SelectedSourceDefNames = new List<string>();
 
         public bool ReplaceTradeTags;
@@ -270,6 +273,7 @@ namespace Lilly.EquipmentDefPresetCreator.Settings
             Scribe_Collections.Look(ref StatBases, "statBases", LookMode.Deep);
             Scribe_Collections.Look(ref StatFactors, "statFactors", LookMode.Deep);
             Scribe_Collections.Look(ref StatOffsets, "statOffsets", LookMode.Deep);
+            Scribe_Values.Look(ref ClearOriginalStats, "clearOriginalStats", false);
             Scribe_Collections.Look(ref SelectedSourceDefNames, "selectedSourceDefNames", LookMode.Value);
             Scribe_Values.Look(ref ReplaceTradeTags, "replaceTradeTags", false);
             Scribe_Collections.Look(ref TradeTags, "tradeTags", LookMode.Value);
