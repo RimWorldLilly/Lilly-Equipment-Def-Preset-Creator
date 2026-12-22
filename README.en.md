@@ -40,6 +40,7 @@ One source equipment Def can be linked to multiple presets. Use different DefNam
 - Stack limit
 - Stat Bases / Stat Factors / Stat Offsets appear together in one row per StatDef, with independent enable checkboxes and values.
 - Tag and Def selection lists are organized into collapsible source-mod groups. Search matches the item name, mod name, and PackageId.
+- Each tag and Def list has temporary `Copy / Paste` controls and named `Save / Load` templates. Trade Tags, Apparel Tags, BodyPartGroupDef, ApparelLayerDef, ThingCategoryDef, StuffCategoryDef, crafting materials, worktables, and other lists are stored independently; only lists of the same type can be pasted or loaded into one another.
 - Tag and Def lists provide global `Select All` and `Deselect` for the current search results, plus `Select All` and `Deselect` buttons in every source-mod group header. Per-mod actions affect only items from that mod in the current search results and remain available while the group is collapsed. This also applies to BodyPartGroupDef, ApparelLayerDef, crafting-material, and worktable lists that use `DrawDefList`. Saved values that no current Def can identify remain in a separate group.
 - Every checkbox and radio indicator appears to the left of its label.
 - Trade Tags: browse tags grouped by the mods whose equipment Defs declare them. A tag with the same name across multiple mods shares one selection state; the replace option applies the selected set.

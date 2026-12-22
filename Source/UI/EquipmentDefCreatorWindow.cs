@@ -46,6 +46,10 @@ namespace Lilly.EquipmentDefPresetCreator.UI
         private string apparelLayerSearch = "";
         private string apparelLayerManualInput = "";
         private string commonStatPresetName = "";
+        private string copiedOptionListType;
+        private List<string> copiedOptionListValues = new List<string>();
+        private readonly Dictionary<string, string> optionListPresetNameBuffers =
+            new Dictionary<string, string>(StringComparer.Ordinal);
         private List<EquipmentStatOverride> copiedStatBases;
         private List<EquipmentStatOverride> copiedStatFactors;
         private List<EquipmentStatOverride> copiedStatOffsets;
@@ -1288,6 +1292,8 @@ namespace Lilly.EquipmentDefPresetCreator.UI
             TooltipHandler.TipRegion(deselectRect, "현재 검색 결과에 해당하는 태그의 선택을 해제합니다. 검색 결과 밖의 선택은 유지됩니다.");
             y += 23f;
 
+            DrawOptionListActionBar("Tag|" + label, selectedSet, selected, width, ref y);
+
             Rect searchRect = new Rect(0f, y, width, 23f);
             search = Widgets.TextField(searchRect, search ?? "");
             TooltipHandler.TipRegion(searchRect, "태그 이름, 출처 모드 이름 또는 PackageId를 검색합니다.");
@@ -1434,6 +1440,8 @@ namespace Lilly.EquipmentDefPresetCreator.UI
             TooltipHandler.TipRegion(deselectRect, "현재 검색 결과의 Def만 선택 해제합니다. 검색 결과 밖의 선택은 유지됩니다.");
             y += 23f;
 
+            DrawOptionListActionBar("Def|" + label, selectedSet, selected, width, ref y);
+
             Rect searchRect = new Rect(0f, y, width, 23f);
             search = Widgets.TextField(searchRect, search ?? "");
             TooltipHandler.TipRegion(searchRect, "표시 이름, DefName, 출처 모드 이름 또는 PackageId를 검색합니다. 기존 선택은 유지됩니다.");
@@ -1522,6 +1530,129 @@ namespace Lilly.EquipmentDefPresetCreator.UI
             selected.Clear();
             selected.AddRange(selectedSet.OrderBy(value => value, StringComparer.OrdinalIgnoreCase));
             y += 5f;
+        }
+
+        private void DrawOptionListActionBar(
+            string listType,
+            HashSet<string> selectedValues,
+            List<string> selectedList,
+            float width,
+            ref float y)
+        {
+            const float gap = 4f;
+            const float rowHeight = 23f;
+            float nameWidth = Mathf.Clamp(width * 0.30f, 112f, 210f);
+            float buttonWidth = Mathf.Max(42f, (width - nameWidth - gap * 4f) / 4f);
+
+            if (!optionListPresetNameBuffers.TryGetValue(listType, out string presetName))
+                presetName = string.Empty;
+
+            Rect nameRect = new Rect(0f, y, nameWidth, rowHeight);
+            optionListPresetNameBuffers[listType] = Widgets.TextField(nameRect, presetName ?? string.Empty);
+            TooltipHandler.TipRegion(nameRect, "현재 목록을 저장하거나 불러올 때 사용할 이름입니다. 같은 종류의 목록에서 같은 이름을 저장하면 덮어씁니다.");
+
+            Rect copyRect = new Rect(nameRect.xMax + gap, y, buttonWidth, rowHeight);
+            if (Widgets.ButtonText(copyRect, "복사"))
+                CopyOptionList(listType, selectedValues);
+            TooltipHandler.TipRegion(copyRect, "현재 목록에서 선택한 항목을 임시 복사합니다. 동일한 종류의 목록에 붙여넣을 수 있습니다.");
+
+            Rect pasteRect = new Rect(copyRect.xMax + gap, y, buttonWidth, rowHeight);
+            if (Widgets.ButtonText(pasteRect, "붙여넣기"))
+            {
+                if (!string.Equals(copiedOptionListType, listType, StringComparison.Ordinal))
+                {
+                    Messages.Message("같은 종류의 목록을 먼저 복사해야 붙여넣을 수 있습니다.", MessageTypeDefOf.RejectInput, false);
+                }
+                else
+                {
+                    selectedValues.Clear();
+                    foreach (string value in copiedOptionListValues)
+                        selectedValues.Add(value);
+                    Messages.Message("목록을 붙여넣었습니다. (" + selectedValues.Count + "개)", MessageTypeDefOf.PositiveEvent, false);
+                }
+            }
+            TooltipHandler.TipRegion(pasteRect, "같은 종류의 목록에서 마지막으로 복사한 선택 항목으로 현재 선택을 교체합니다.");
+
+            Rect saveRect = new Rect(pasteRect.xMax + gap, y, buttonWidth, rowHeight);
+            if (Widgets.ButtonText(saveRect, "저장"))
+                SaveOptionListPreset(listType, selectedValues);
+            TooltipHandler.TipRegion(saveRect, "이름을 입력해 현재 목록을 저장합니다. 같은 종류에서 같은 이름이면 덮어씁니다.");
+
+            Rect loadRect = new Rect(saveRect.xMax + gap, y, buttonWidth, rowHeight);
+            if (Widgets.ButtonText(loadRect, "불러오기"))
+                OpenOptionListPresetMenu(listType, selectedList);
+            TooltipHandler.TipRegion(loadRect, "현재 목록 종류로 저장한 목록을 선택해 불러옵니다.");
+
+            y += rowHeight + 2f;
+        }
+
+        private void CopyOptionList(string listType, HashSet<string> selectedValues)
+        {
+            copiedOptionListType = listType;
+            copiedOptionListValues = (selectedValues ?? new HashSet<string>(StringComparer.Ordinal))
+                .Where(value => !string.IsNullOrWhiteSpace(value))
+                .Distinct(StringComparer.Ordinal)
+                .OrderBy(value => value, StringComparer.OrdinalIgnoreCase)
+                .ToList();
+            Messages.Message("목록을 복사했습니다. (" + copiedOptionListValues.Count + "개)", MessageTypeDefOf.PositiveEvent, false);
+        }
+
+        private void SaveOptionListPreset(string listType, HashSet<string> selectedValues)
+        {
+            string name = optionListPresetNameBuffers.TryGetValue(listType, out string buffer)
+                ? (buffer ?? string.Empty).Trim()
+                : string.Empty;
+            if (name.Length == 0)
+            {
+                Messages.Message("저장할 목록의 이름을 입력하세요.", MessageTypeDefOf.RejectInput, false);
+                return;
+            }
+
+            EquipmentOptionListPreset saved = settings.OptionListPresets.FirstOrDefault(item =>
+                string.Equals(item.ListType, listType, StringComparison.Ordinal)
+                && string.Equals(item.Name, name, StringComparison.OrdinalIgnoreCase));
+            if (saved == null)
+            {
+                saved = new EquipmentOptionListPreset();
+                settings.OptionListPresets.Add(saved);
+            }
+
+            saved.ListType = listType;
+            saved.Name = name;
+            saved.Values = (selectedValues ?? new HashSet<string>(StringComparer.Ordinal))
+                .Where(value => !string.IsNullOrWhiteSpace(value))
+                .Distinct(StringComparer.Ordinal)
+                .OrderBy(value => value, StringComparer.OrdinalIgnoreCase)
+                .ToList();
+            saved.EnsureDefaults();
+            mod.WriteSettings();
+            Messages.Message("목록을 저장했습니다: " + name + " (" + saved.Values.Count + "개)", MessageTypeDefOf.PositiveEvent, false);
+        }
+
+        private void OpenOptionListPresetMenu(string listType, List<string> selectedList)
+        {
+            List<EquipmentOptionListPreset> presets = settings.OptionListPresets
+                .Where(item => item != null && string.Equals(item.ListType, listType, StringComparison.Ordinal))
+                .OrderBy(item => item.Name, StringComparer.OrdinalIgnoreCase)
+                .ToList();
+            if (presets.Count == 0)
+            {
+                Messages.Message("이 종류에 저장된 목록이 없습니다.", MessageTypeDefOf.RejectInput, false);
+                return;
+            }
+
+            var options = presets.Select(item => new FloatMenuOption(
+                item.Name + " (" + item.Values.Count + "개)",
+                () =>
+                {
+                    selectedList.Clear();
+                    selectedList.AddRange(item.Values);
+                    optionListPresetNameBuffers[listType] = item.Name;
+                    mod.WriteSettings();
+                    Messages.Message("목록을 불러왔습니다: " + item.Name + " (" + item.Values.Count + "개)",
+                        MessageTypeDefOf.PositiveEvent, false);
+                })).ToList();
+            Find.WindowStack.Add(new FloatMenu(options, "저장된 목록"));
         }
 
         private void DrawManualDefNameEntry(

@@ -320,6 +320,37 @@ namespace Lilly.EquipmentDefPresetCreator.Settings
         }
     }
 
+    public sealed class EquipmentOptionListPreset : IExposable
+    {
+        public string Id;
+        public string ListType;
+        public string Name = "새 목록";
+        public List<string> Values = new List<string>();
+
+        public EquipmentOptionListPreset() { Id = Guid.NewGuid().ToString("N"); }
+
+        public void EnsureDefaults()
+        {
+            if (string.IsNullOrWhiteSpace(Id)) Id = Guid.NewGuid().ToString("N");
+            if (string.IsNullOrWhiteSpace(Name)) Name = "새 목록";
+            ListType ??= string.Empty;
+            Values ??= new List<string>();
+            Values = Values.Where(value => !string.IsNullOrWhiteSpace(value))
+                .Distinct(StringComparer.Ordinal)
+                .OrderBy(value => value, StringComparer.OrdinalIgnoreCase)
+                .ToList();
+        }
+
+        public void ExposeData()
+        {
+            Scribe_Values.Look(ref Id, "id");
+            Scribe_Values.Look(ref ListType, "listType");
+            Scribe_Values.Look(ref Name, "name", "새 목록");
+            Scribe_Collections.Look(ref Values, "values", LookMode.Value);
+            if (Scribe.mode == LoadSaveMode.PostLoadInit) EnsureDefaults();
+        }
+    }
+
     public sealed class EquipmentCloneBinding : IExposable
     {
         public string PresetId;

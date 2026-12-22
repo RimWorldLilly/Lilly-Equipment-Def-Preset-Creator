@@ -60,6 +60,7 @@
 - `+ StatDef` 선택창은 StatDef를 `StatCategoryDef`별로 그룹화한 카탈로그로 표시한다. 카테고리를 선택하면 해당 분류의 스탯 목록을 열며, 이미 해당 프리셋 목록에 추가된 StatDef는 선택 항목에서 제외한다. 태그와 Def 목록 편집은 자유 입력 대신 검색 가능한 체크박스 다중 선택 UI를 사용한다.
 - Stat Factors는 `EquipmentStatFactorsExtension`에 저장하고 Harmony postfix에서 착용 의류 및 주 무기에 적용한다.
 - Trade Tags와 Apparel Tags는 해당 값을 선언한 ThingDef의 출처 모드별로 그룹화한다. 같은 태그가 여러 모드에 선언되어 있으면 각 그룹에 보이지만 체크 상태는 공유한다.
+- `DrawStringList`와 `DrawDefList`의 각 체크 목록에는 이름을 입력하는 저장/불러오기와 임시 복사/붙여넣기 도구 모음을 제공한다. 이름 붙인 목록은 ModSettings에 저장하고, 같은 ListType끼리만 불러오거나 붙여넣는다. ListType은 Tag/Def와 각 목록 라벨 조합으로 구분해 BodyPartGroupDef, Apparel Tags, 제작대 등 서로 다른 목록이 섞이지 않게 한다. 복사/붙여넣기는 현재 실행 중 UI의 임시 클립보드이며, 저장/불러오기는 게임 설정에 지속 보관한다.
 - 공통 Stat Bases / Stat Factors / Stat Offsets는 현재 프리셋에서 임시 복사해 다른 프리셋에 붙여넣을 수 있다. 이름 있는 EquipmentCommonStatPreset 목록은 EquipmentDefPresetSettings.CommonStatPresets에 저장되며, 세 목록의 값과 Enabled 상태를 함께 보존한다.
 - BodyPartGroupDef와 ApparelLayerDef도 Def의 출처 모드별 접이식 그룹으로 표시한다. `DrawStringList` 및 `DrawDefList`의 각 모드 그룹 헤더에는 `모두 선택`/`선택 해제` 버튼을 나란히 배치한다. 버튼은 현재 검색 결과에서 해당 모드에 표시된 항목만 변경하고, 그룹이 접혀 있어도 동작한다. 목록 상단의 전체 선택/해제는 전체 검색 결과에 적용한다. 저장된 미등록 값은 별도 그룹에 보존한다. 같은 이름의 태그는 기존 데이터 모델상 선택 상태를 공유하므로, 한 그룹에서 해제하면 동일 태그가 있는 다른 그룹에도 해제 상태가 반영된다.
 - BodyPartGroupDef 자체에는 고정 부모/자식 목록이 없다. UI는 설치된 종족의 `race.body.AllParts`에서 해당 그룹이 적용된 `BodyPartRecord`를 찾고, 각 record의 `parent` 체인에 있는 상위 부위와 상위 record의 그룹을 집계한다. 확인되는 경우 항목 옆에 `상위 그룹` 및 `상위 부위`를 표시하고, 종족별 차이가 있을 수 있음을 툴팁에 명시한다.
