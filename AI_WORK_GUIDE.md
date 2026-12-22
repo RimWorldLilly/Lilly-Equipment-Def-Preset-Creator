@@ -20,14 +20,14 @@
 - 사용자 정의 분류 및 독립 프리셋을 지원한다.
 - 하나의 프리셋을 여러 원본 장비에 재사용한다.
 - 하나의 원본 장비에 서로 다른 프리셋을 적용할 수 있다.
-- Options > Mod Settings의 모드 옵션 기본 화면에 `프리셋 관리`와 `복제 작업` 진입 버튼을 각각 배치한다. 각 버튼은 `EquipmentDefCreatorWindow`를 해당 화면으로 바로 연다. 전체 화면 작업 창 내부에는 탭 전환 버튼을 두지 않는다.
-- 복제 작업 창은 선택한 원본 장비를 복제 대기 목록에 추가하는 역할만 한다. 대기 목록 표시·항목 제거·복제 설정 저장은 ModSettings 기본 화면에 둔다. 원본 장비 목록은 출처 모드별 접이식 그룹으로 묶고, 그룹 안에서는 이전 Apparel Stat Cloner와 같은 64×64 아이콘 타일을 사용한다. `ThingDef.uiIcon`을 `Widgets.DrawTextureFitted`로 표시하고, 툴팁에 Label·DefName·출처 모드·PackageId를 제공한다.
+- Options > Mod Settings에는 프리셋 편집 열기 버튼 하나를 둔다. 원본 장비 선택은 현재 프리셋 편집기의 복제 대상 의류 탭으로 이동하며 별도 CloneWork 화면이나 프리셋 선택 패널을 만들지 않는다.
+- 복제 대상 의류 탭은 현재 프리셋에 호환되는 원본 장비를 표시하고 복제 대기 목록에 추가하는 역할을 한다. 대기 목록 표시·항목 제거·복제 설정 저장은 ModSettings 기본 화면에 둔다. 원본 장비 목록은 출처 모드별 접이식 그룹으로 묶고, 그룹 안에서는 이전 Apparel Stat Cloner와 같은 64×64 아이콘 타일을 사용한다. `ThingDef.uiIcon`을 `Widgets.DrawTextureFitted`로 표시하고, 툴팁에 Label·DefName·출처 모드·PackageId를 제공한다.
 - 각 원본 장비 모드 그룹 헤더에 `모두 선택`/`선택 해제` 버튼을 둔다. 현재 검색 결과에서 해당 모드 그룹에 표시된 장비만 변경하며, 접힌 그룹에서도 버튼은 동작해야 한다.
-- 복제 작업창의 원본 장비 목록 맨 오른쪽에 필터 패널을 둔다. Covered Body Parts(BodyPartGroupDef), Apparel Tags, Trade Tags, Apparel Layers를 원본 의류 Def의 실제 값에서 동적으로 수집해 체크박스로 제공한다. 예를 들어 Royalty는 Apparel Tags 필터 항목으로 표시한다. 각 분류 안에서는 선택한 값 중 하나라도 일치하면 통과(OR), 여러 분류를 선택하면 각 분류 조건을 모두 만족해야 통과(AND)한다. 필터 전체 선택/해제 버튼은 필터 패널의 현재 검색 결과에 적용한다. 필터 상태는 복제 작업 UI의 임시 상태이며 프리셋에 저장하지 않는다.
+- 복제 대상 탭의 원본 장비 목록 오른쪽에 필터 패널을 둔다. Covered Body Parts(BodyPartGroupDef), Apparel Tags, Trade Tags, Apparel Layers를 원본 의류 Def의 실제 값에서 동적으로 수집해 체크박스로 제공한다. 예를 들어 Royalty는 Apparel Tags 필터 항목으로 표시한다. 각 분류 안에서는 선택한 값 중 하나라도 일치하면 통과(OR), 여러 분류를 선택하면 각 분류 조건을 모두 만족해야 통과(AND)한다. 필터 전체 선택/해제 버튼은 필터 패널의 현재 검색 결과에 적용한다. 필터 상태는 복제 작업 UI의 임시 상태이며 프리셋에 저장하지 않는다.
 - 원본 장비 목록의 스크롤 위치는 프리셋의 CategoryId를 키로 하는 메모리 딕셔너리에 보관한다. 프리셋 전환 직전에 이전 분류의 위치를 저장하고 다음 분류의 저장 위치를 복원한다. 동일 분류 내 프리셋은 같은 스크롤 위치를 공유한다.
 - 프리셋 관리 화면의 중간 `프리셋 목록` 패널 폭은 이전 계산 폭의 절반(23% → 11.5%, 최소 105px)으로 둔다.
 - 프리셋 편집 패널의 상단 오른쪽에는 '프리셋 삭제'와 '저장' 버튼을 나란히 둔다. 삭제 버튼은 저장 버튼의 바로 왼쪽이며, 편집 스크롤 영역 아래쪽에 삭제 버튼을 따로 중복 배치하지 않는다.
-- 프리셋 편집기는 `기본 / 스탯 / ThingCategory / 거래 태그 / 제작 / 의류 / 무기` 상단 탭으로 설정을 분리한다. 의류 전용 탭은 무기 전용 프리셋에서 숨기고, 무기 전용 탭은 의류 전용 프리셋에서 숨긴다. ThingCategory와 Trade Tags는 별도의 탭으로 나누며, 탭마다 스크롤 위치와 콘텐츠 높이를 독립적으로 기억한다. 탭 바 전체는 어두운 프레임으로 감싸고 각 탭은 개별 배경·테두리를 가진다. 선택 탭은 청색 배경, 밝은 외곽선, 상단 강조선, Medium 글꼴로 표시하고, 비선택/마우스 오버 상태도 서로 다른 배경과 글자색을 사용해 명확히 구분한다.
+- 프리셋 편집기는 `기본 / 스탯 / ThingCategory / 거래 태그 / 제작 재료 / 제작 옵션 / 의류 / 무기 / 복제 대상 의류` 상단 탭으로 설정을 분리한다. 의류 전용 탭은 무기 전용 프리셋에서 숨기고, 무기 전용 탭은 의류 전용 프리셋에서 숨긴다. ThingCategory와 Trade Tags는 별도 탭으로 나눈다. 제작은 재료/옵션 탭으로 나누고 복제 대상은 현재 프리셋의 전용 탭에서 선택한다. 각 탭은 자체 Copy/Paste 및 이름 지정 Save/Load를 제공한다. 프리셋 Save/Delete 버튼은 탭 바에서 분리한 하단 푸터에 둔다. 탭마다 스크롤 위치와 콘텐츠 높이를 독립적으로 기억한다. 탭 바 전체는 어두운 프레임으로 감싸고 각 탭은 개별 배경·테두리를 가진다. 선택 탭은 청색 배경, 밝은 외곽선, 상단 강조선, Medium 글꼴로 표시하고, 비선택/마우스 오버 상태도 서로 다른 배경과 글자색을 사용해 명확히 구분한다.
 - 프리셋 관리 화면의 좌측 `분류`와 `프리셋 목록` 패널은 동일한 가로 폭을 사용하며, 두 패널의 합산 폭과 간격은 기존과 동일하게 유지한다.
 - 프리셋 편집 화면의 적용 장비 유형 라디오(전체 장비/의류/무기)는 프리셋 이름 입력란보다 위에 표시한다.
 - 최초 개발 범위는 의류와 무기 등 장비류에 한정한다.
@@ -37,14 +37,14 @@
 
 | 경로 | 역할 |
 |---|---|
-| `Source/Mod.cs` | ModSettings 진입점, 프리셋 관리/복제 작업 개별 진입 버튼, 복제 대기 목록 및 복제 설정 저장 UI, Harmony 초기화 |
+| `Source/Mod.cs` | ModSettings 진입점, 프리셋 편집기 진입 버튼, 복제 대기 목록 및 복제 설정 저장 UI, Harmony 초기화 |
 | `Source/Initialization/EquipmentDefPresetBootstrap.cs` | 저장된 연결을 로딩 완료 후 Def 생성기로 전달 |
-| `Source/Settings/EquipmentDefPresetSettings.cs` | 분류, 프리셋, 원본-프리셋 연결과 공통 스탯 템플릿 라이브러리 저장 |
-| `Source/Settings/EquipmentPresetModels.cs` | 프리셋·스탯 오버라이드·제작 재료·공통 스탯 템플릿·복제 연결 데이터 |
+| `Source/Settings/EquipmentDefPresetSettings.cs` | 분류, 프리셋, 원본-프리셋 연결, 공통 스탯·옵션 목록·탭 템플릿 라이브러리 저장 |
+| `Source/Settings/EquipmentPresetModels.cs` | 프리셋·스탯 오버라이드·제작 재료·공통 스탯 및 탭 템플릿·복제 연결 데이터 |
 | `Source/Generation/EquipmentDefGenerator.cs` | ThingDef 복사, 장비 유형별 오버라이드, shortHash 및 레시피 등록 |
 | `Source/Defs/EquipmentStatFactorsExtension.cs` | Stat Factor 저장 |
 | `Source/Patches/StatWorker_EquipmentFactorsPatch.cs` | 착용 의류와 주 무기의 Factor 적용 |
-| `Source/UI/EquipmentDefCreatorWindow.cs` | 프리셋 관리 및 복제 작업 전체 화면. 생성자 `startInCloneWork` 인자로 시작 화면 선택. 복제 작업 화면은 원본 장비 선택 및 대기 목록 추가만 담당하며 ThingDef 아이콘을 표시한다. |
+| `Source/UI/EquipmentDefCreatorWindow.cs` | 프리셋 관리/편집 화면. 복제 대상 의류 탭은 현재 프리셋에 맞는 원본 장비를 64×64 아이콘 타일로 고르고 대기 목록에 추가한다. |
 
 ## 장비 판별 규칙
 
@@ -67,9 +67,10 @@
 - BodyPartGroupDef와 ApparelLayerDef도 Def의 출처 모드별 접이식 그룹으로 표시한다. `DrawStringList` 및 `DrawDefList`의 각 모드 그룹 헤더에는 `모두 선택`/`선택 해제` 버튼을 나란히 배치한다. 버튼은 현재 검색 결과에서 해당 모드에 표시된 항목만 변경하고, 그룹이 접혀 있어도 동작한다. 목록 상단의 전체 선택/해제는 전체 검색 결과에 적용한다. 저장된 미등록 값은 별도 그룹에 보존한다. 같은 이름의 태그는 기존 데이터 모델상 선택 상태를 공유하므로, 한 그룹에서 해제하면 동일 태그가 있는 다른 그룹에도 해제 상태가 반영된다.
 - BodyPartGroupDef 자체에는 고정 부모/자식 목록이 없다. UI는 설치된 종족의 `race.body.AllParts`에서 해당 그룹이 적용된 `BodyPartRecord`를 찾고, 각 record의 `parent` 체인에 있는 상위 부위와 상위 record의 그룹을 집계한다. 확인되는 경우 항목 옆에 `상위 그룹` 및 `상위 부위`를 표시하고, 종족별 차이가 있을 수 있음을 툴팁에 명시한다.
 - 태그·Def 목록의 각 항목 체크박스는 왼쪽, 이름은 오른쪽에 둔다. 적용 장비 유형 라디오도 표시 왼쪽·이름 오른쪽의 공통 UI 함수를 사용한다. ApparelLayerDef는 별도의 DefName 직접 입력도 허용한다. 등록되지 않은 이름은 생성 시 null 필터링으로 적용 대상에서 제외한다. 검색은 기존 선택을 지우지 않으며, 각 대응 Replace 옵션이 켜진 경우 선택 목록 전체로 교체한다.
-- 프리셋별 제작/분류 오버라이드는 ThingCategoryDef 목록, 다중 제작 재료와 수량(costList), recipeMaker.workAmount, costStuffCount, stuffCategories, recipeMaker.recipeUsers 모드를 포함한다. 각 필드는 개별 상속/직접 설정 스위치를 가지며, 프리셋 복제 시 모든 값과 목록을 깊은 복사한다.
+- 프리셋별 제작/분류 오버라이드는 ThingCategoryDef 목록, 다중 제작 재료와 수량(costList), recipeMaker.workAmount, costStuffCount, stuffCategories, recipeMaker.recipeUsers 모드를 포함한다. 재료 후보 UI는 ThingCategoryDef의 parent, childCategories, childThingDefs로 계층을 구성하며 접기 상태는 UI 임시 상태다. 각 필드는 개별 상속/직접 설정 스위치를 가지며, 프리셋 복제 시 모든 값과 목록을 깊은 복사한다.
 - 전용 제작대 Def는 `Defs/ThingDefs_Buildings/Lilly_EquipmentTable.xml`이며, `Patches/WorkGiverDef_EquipmentTable.xml`에서 `DoBillsMakeApparel`과 `DoBillsMakeWeapons`의 `fixedBillGiverDefs`에 등록한다. 이전 Lilly Apparel Stat Cloner의 1×1 table texture를 재사용한다.
 - EquipmentDefPreset은 첫 초기화 때 `Lilly_EquipmentTable`이 존재하고 제작대 선택이 비어 있으면 RecipeUserMode.Add 및 전용 제작대를 기본 등록한다. `DedicatedEquipmentWorkTableDefaultInitialized` 플래그로 기존 사용자 선택을 덮어쓰지 않는다.
+- CraftingMaterials와 CraftingOptions 탭은 해당 탭의 설정만 편집한다. 탭 템플릿은 PresetTabPresets에 TabType과 전체 프리셋 스냅샷으로 저장하며, 불러오기와 붙여넣기는 현재 탭 타입의 필드만 덮어쓴다. 다른 탭 타입 간 붙여넣기는 차단한다.
 - 제작 재료 직접 설정이 켜지고 목록이 비어 있으면 비용 0으로 적용한다. 유효하지 않은 저장 재료만 존재하면 원본 비용을 보존하고 경고를 남긴다. RecipeUserMode.None은 clone의 recipeMaker를 null로 만들어 자동 레시피 생성을 막는다.
 - 무기 Tool 수치는 복사된 모든 Tool에 적용한다.
 - 원거리 Verb 수치는 `VerbProperties.IsMeleeAttack == false`인 복사본에 적용한다.

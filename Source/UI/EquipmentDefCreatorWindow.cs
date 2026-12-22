@@ -12,15 +12,20 @@ namespace Lilly.EquipmentDefPresetCreator.UI
 {
     public sealed class EquipmentDefCreatorWindow : Window
     {
-        private enum MainTab { Presets, CloneWork }
-        private enum PresetEditorTab { General, Stats, ThingCategory, TradeTags, Crafting, Apparel, Weapon }
+        private enum PresetEditorTab { General, Stats, ThingCategory, TradeTags, CraftingMaterials, CraftingOptions, Apparel, Weapon, CloneTargets }
 
         private const float SourceTileSize = 64f;
         private const float SourceTileGap = 3f;
 
+        private sealed class CraftingMaterialCategoryNode
+        {
+            public ThingCategoryDef Category;
+            public readonly List<ThingDef> Materials = new List<ThingDef>();
+            public readonly List<CraftingMaterialCategoryNode> Children =
+                new List<CraftingMaterialCategoryNode>();
+        }
         private readonly EquipmentDefPresetCreatorMod mod;
         private readonly EquipmentDefPresetSettings settings;
-        private MainTab tab = MainTab.Presets;
 
         private Vector2 categoryScroll;
         private Vector2 presetScroll;
@@ -29,18 +34,14 @@ namespace Lilly.EquipmentDefPresetCreator.UI
         private readonly Dictionary<PresetEditorTab, float> editorContentHeightByTab =
             new Dictionary<PresetEditorTab, float>();
         private PresetEditorTab selectedEditorTab = PresetEditorTab.General;
-        private Vector2 clonePresetScroll;
         private Vector2 sourceScroll;
 
         private string selectedCategoryId;
         private string selectedPresetId;
-        private string selectedPresetForCloneId;
         private string categoryNameBuffer = "";
         private string categoryRenameBuffer = "";
         private string presetSearch = "";
-        private string clonePresetSearch = "";
         private string sourceSearch = "";
-        private string selectionListName = "";
         private string statSearch = "";
         private string selectedStatModFilter = "__ALL_STAT_MODS__";
         private const string AllStatModsFilter = "__ALL_STAT_MODS__";
@@ -58,6 +59,10 @@ namespace Lilly.EquipmentDefPresetCreator.UI
         private List<EquipmentStatOverride> copiedStatFactors;
         private List<EquipmentStatOverride> copiedStatOffsets;
         private bool hasCopiedCommonStats;
+        private EquipmentDefPreset copiedTabPresetSnapshot;
+        private string copiedTabPresetType;
+        private readonly Dictionary<string, string> tabPresetNameBuffers =
+            new Dictionary<string, string>(StringComparer.Ordinal);
         private string craftingMaterialSearch = "";
         private string stuffCategorySearch = "";
         private string recipeWorkTableSearch = "";
@@ -65,7 +70,6 @@ namespace Lilly.EquipmentDefPresetCreator.UI
         private readonly List<string> pendingCraftingMaterialDefNames = new List<string>();
         private readonly Dictionary<string, string> craftingCostCountBuffers =
             new Dictionary<string, string>(StringComparer.Ordinal);
-        private List<ThingDef> availableCraftingMaterials;
         private readonly HashSet<string> selectedSourceNames = new HashSet<string>(StringComparer.Ordinal);
         private readonly Dictionary<string, Vector2> sourceScrollByCategory =
             new Dictionary<string, Vector2>(StringComparer.Ordinal);
@@ -78,21 +82,20 @@ namespace Lilly.EquipmentDefPresetCreator.UI
         private readonly HashSet<string> collapsedStatCategories = new HashSet<string>(StringComparer.Ordinal);
         private readonly HashSet<string> collapsedSourceMods = new HashSet<string>(StringComparer.Ordinal);
         private readonly HashSet<string> collapsedOptionGroups = new HashSet<string>(StringComparer.Ordinal);
+        private readonly HashSet<string> collapsedCraftingMaterialCategories = new HashSet<string>(StringComparer.Ordinal);
         private readonly Dictionary<string, string> bodyPartGroupHierarchyInfo = new Dictionary<string, string>(StringComparer.Ordinal);
         private readonly Dictionary<string, string> statNumericBuffers = new Dictionary<string, string>(StringComparer.Ordinal);
 
-        public EquipmentDefCreatorWindow(EquipmentDefPresetCreatorMod mod, bool startInCloneWork = false)
+        public EquipmentDefCreatorWindow(EquipmentDefPresetCreatorMod mod)
         {
             this.mod = mod;
-            tab = startInCloneWork ? MainTab.CloneWork : MainTab.Presets;
             settings = mod.Settings;
             settings.EnsureDefaults();
             CacheBodyPartGroupHierarchyInfo();
             selectedCategoryId = settings.Categories.FirstOrDefault()?.Id;
             categoryRenameBuffer = settings.Categories.FirstOrDefault()?.Name ?? "";
             selectedPresetId = settings.Presets.FirstOrDefault()?.Id;
-            selectedPresetForCloneId = selectedPresetId;
-            LoadSelectionForPreset(settings.GetPreset(selectedPresetForCloneId));
+            LoadSelectionForPreset(settings.GetPreset(selectedPresetId));
 
             forcePause = false;
             absorbInputAroundWindow = true;
@@ -115,11 +118,7 @@ namespace Lilly.EquipmentDefPresetCreator.UI
             Rect content = inRect.ContractedBy(8f);
             DrawHeader(content);
             Rect main = new Rect(content.x, content.y + 40f, content.width, content.height - 40f);
-
-            if (tab == MainTab.Presets)
-                DrawPresetManager(main);
-            else
-                DrawCloneWork(main);
+            DrawPresetManager(main);
         }
 
         public override void PreClose()
@@ -131,9 +130,7 @@ namespace Lilly.EquipmentDefPresetCreator.UI
         private void DrawHeader(Rect rect)
         {
             Widgets.Label(new Rect(rect.x, rect.y, rect.width, 30f),
-                tab == MainTab.CloneWork
-                    ? "Lilly 장비 Def 프리셋 제작기 · 복제 작업"
-                    : "Lilly 장비 Def 프리셋 제작기 · 프리셋 관리");
+                "Lilly 장비 Def 프리셋 제작기 · 프리셋 관리");
         }
 
         private void DrawPresetManager(Rect rect)
@@ -272,13 +269,14 @@ namespace Lilly.EquipmentDefPresetCreator.UI
                 else if (Mouse.IsOver(row)) Widgets.DrawHighlight(row);
                 if (Widgets.ButtonInvisible(row))
                 {
+                    SaveSelectionForPreset(settings.GetPreset(selectedPresetId));
+                    SaveSourceScrollForCurrentCategory();
                     selectedPresetId = preset.Id;
-                    SaveSelectionForPreset(settings.GetPreset(selectedPresetForCloneId));
-                    selectedPresetForCloneId = preset.Id;
                     statNumericBuffers.Clear();
                     pendingCraftingMaterialDefNames.Clear();
                     craftingCostCountBuffers.Clear();
                     LoadSelectionForPreset(preset);
+                    RestoreSourceScrollForCategory(preset.CategoryId);
                 }
                 Widgets.Label(new Rect(row.x + 6f, row.y + 4f, row.width - 12f, 20f), preset.Name);
                 Widgets.Label(new Rect(row.x + 6f, row.y + 25f, row.width - 12f, 18f),
@@ -299,144 +297,103 @@ namespace Lilly.EquipmentDefPresetCreator.UI
             }
 
             Rect inner = rect.ContractedBy(8f);
-            const float headerButtonWidth = 80f;
-            const float headerButtonGap = 4f;
-            Rect editorSaveRect = new Rect(inner.xMax - headerButtonWidth, inner.y,
-                headerButtonWidth, 24f);
-            Rect editorDeleteRect = new Rect(editorSaveRect.x - headerButtonGap - headerButtonWidth,
-                inner.y, headerButtonWidth, 24f);
-            Rect editorTitleRect = new Rect(inner.x, inner.y,
-                Mathf.Max(0f, editorDeleteRect.x - inner.x - 8f), 25f);
-            Widgets.Label(editorTitleRect, "프리셋 편집: " + preset.Name);
-            TooltipHandler.TipRegion(editorTitleRect, "현재 프리셋의 장비 생성 설정을 편집합니다.");
+            Rect titleRect = new Rect(inner.x, inner.y, inner.width, 25f);
+            Widgets.Label(titleRect, "프리셋 편집: " + preset.Name);
+            TooltipHandler.TipRegion(titleRect, "현재 프리셋의 장비 생성 설정을 편집합니다.");
 
-            if (Widgets.ButtonText(editorDeleteRect, "프리셋 삭제"))
-                DeletePreset(preset);
-            TooltipHandler.TipRegion(editorDeleteRect, "현재 프리셋을 삭제합니다.");
-
-            if (Widgets.ButtonText(editorSaveRect, "저장")) mod.WriteSettings();
-            TooltipHandler.TipRegion(editorSaveRect, "현재 프리셋의 설정을 ModSettings에 저장합니다.");
-
-            List<PresetEditorTab> availableTabs = GetAvailablePresetEditorTabs(preset);
-            if (!availableTabs.Contains(selectedEditorTab))
-                selectedEditorTab = PresetEditorTab.General;
-
+            List<PresetEditorTab> tabs = GetAvailablePresetEditorTabs(preset);
+            if (!tabs.Contains(selectedEditorTab)) selectedEditorTab = PresetEditorTab.General;
             Rect tabBar = new Rect(inner.x, inner.y + 29f, inner.width, 34f);
-            Widgets.DrawBoxSolidWithOutline(tabBar,
-                new Color(0.075f, 0.085f, 0.10f, 1f),
-                new Color(0.36f, 0.40f, 0.45f, 1f));
+            Widgets.DrawBoxSolidWithOutline(tabBar, new Color(0.075f, 0.085f, 0.10f, 1f), new Color(0.36f, 0.40f, 0.45f, 1f));
             const float tabGap = 4f;
-            float tabWidth = (tabBar.width - 10f - tabGap * (availableTabs.Count - 1)) / availableTabs.Count;
-            for (int i = 0; i < availableTabs.Count; i++)
+            float tabWidth = (tabBar.width - 10f - tabGap * (tabs.Count - 1)) / tabs.Count;
+            for (int i = 0; i < tabs.Count; i++)
             {
-                PresetEditorTab tab = availableTabs[i];
-                Rect tabRect = new Rect(tabBar.x + 5f + i * (tabWidth + tabGap),
-                    tabBar.y + 3f, tabWidth, tabBar.height - 6f);
-                bool isSelected = selectedEditorTab == tab;
-                bool isHovered = Mouse.IsOver(tabRect);
-
-                if (isSelected)
+                PresetEditorTab tabItem = tabs[i];
+                Rect tabRect = new Rect(tabBar.x + 5f + i * (tabWidth + tabGap), tabBar.y + 3f, tabWidth, tabBar.height - 6f);
+                bool selected = selectedEditorTab == tabItem;
+                bool hovered = Mouse.IsOver(tabRect);
+                if (selected)
                 {
-                    Widgets.DrawBoxSolidWithOutline(tabRect,
-                        new Color(0.19f, 0.34f, 0.49f, 1f),
-                        new Color(0.72f, 0.84f, 0.96f, 1f), 2);
-                    Widgets.DrawBoxSolid(
-                        new Rect(tabRect.x + 3f, tabRect.y + 2f, tabRect.width - 6f, 3f),
-                        new Color(0.78f, 0.90f, 1f, 1f));
+                    Widgets.DrawBoxSolidWithOutline(tabRect, new Color(0.19f, 0.34f, 0.49f, 1f), new Color(0.72f, 0.84f, 0.96f, 1f), 2);
+                    Widgets.DrawBoxSolid(new Rect(tabRect.x + 3f, tabRect.y + 2f, tabRect.width - 6f, 3f), new Color(0.78f, 0.90f, 1f, 1f));
                 }
-                else if (isHovered)
-                {
-                    Widgets.DrawBoxSolidWithOutline(tabRect,
-                        new Color(0.24f, 0.29f, 0.35f, 1f),
-                        new Color(0.62f, 0.69f, 0.77f, 1f));
-                }
+                else if (hovered)
+                    Widgets.DrawBoxSolidWithOutline(tabRect, new Color(0.24f, 0.29f, 0.35f, 1f), new Color(0.62f, 0.69f, 0.77f, 1f));
                 else
-                {
-                    Widgets.DrawBoxSolidWithOutline(tabRect,
-                        new Color(0.13f, 0.15f, 0.18f, 1f),
-                        new Color(0.34f, 0.38f, 0.43f, 1f));
-                }
-
-                if (Widgets.ButtonInvisible(tabRect))
-                    selectedEditorTab = tab;
-
-                TextAnchor previousAnchor = Text.Anchor;
-                GameFont previousFont = Text.Font;
-                Color previousColor = GUI.color;
+                    Widgets.DrawBoxSolidWithOutline(tabRect, new Color(0.13f, 0.15f, 0.18f, 1f), new Color(0.34f, 0.38f, 0.43f, 1f));
+                if (Widgets.ButtonInvisible(tabRect)) selectedEditorTab = tabItem;
+                TextAnchor oldAnchor = Text.Anchor;
+                GameFont oldFont = Text.Font;
+                Color oldColor = GUI.color;
                 Text.Anchor = TextAnchor.MiddleCenter;
-                Text.Font = isSelected ? GameFont.Medium : GameFont.Small;
-                GUI.color = isSelected
-                    ? Color.white
-                    : (isHovered
-                        ? new Color(0.94f, 0.96f, 0.99f, 1f)
-                        : new Color(0.78f, 0.81f, 0.85f, 1f));
-                Widgets.Label(tabRect.ContractedBy(2f), PresetEditorTabLabel(tab));
-                GUI.color = previousColor;
-                Text.Font = previousFont;
-                Text.Anchor = previousAnchor;
+                Text.Font = selected ? GameFont.Medium : GameFont.Small;
+                GUI.color = selected ? Color.white : (hovered ? new Color(0.94f, 0.96f, 0.99f, 1f) : new Color(0.78f, 0.81f, 0.85f, 1f));
+                Widgets.Label(tabRect.ContractedBy(2f), PresetEditorTabLabel(tabItem));
+                GUI.color = oldColor;
+                Text.Font = oldFont;
+                Text.Anchor = oldAnchor;
             }
 
-            float scrollY = tabBar.yMax + 6f;
-            Rect scroll = new Rect(inner.x, scrollY, inner.width, inner.yMax - scrollY);
-            float storedContentHeight = editorContentHeightByTab.TryGetValue(selectedEditorTab, out float knownHeight)
-                ? knownHeight
-                : scroll.height;
-            Rect view = new Rect(0f, 0f, scroll.width - 18f,
-                Mathf.Max(scroll.height, storedContentHeight));
-            Vector2 currentScroll = editorScrollByTab.TryGetValue(selectedEditorTab, out Vector2 savedScroll)
-                ? savedScroll
-                : Vector2.zero;
+            Rect tabActions = new Rect(inner.x, tabBar.yMax + 5f, inner.width, 25f);
+            DrawPresetTabActionBar(tabActions, preset, selectedEditorTab);
+            const float footerHeight = 32f;
+            const float footerGap = 7f;
+            float contentY = tabActions.yMax + 5f;
+            Rect contentRect = new Rect(inner.x, contentY, inner.width, Mathf.Max(80f, inner.yMax - contentY - footerHeight - footerGap));
+            Rect footer = new Rect(inner.x, inner.yMax - footerHeight, inner.width, footerHeight);
+            Widgets.DrawLineHorizontal(footer.x, footer.y - 4f, footer.width);
 
-            Widgets.BeginScrollView(scroll, ref currentScroll, view);
-            float y = 0f;
-            float width = view.width;
-
-            switch (selectedEditorTab)
+            if (selectedEditorTab == PresetEditorTab.CloneTargets)
             {
-                case PresetEditorTab.General:
-                    DrawPresetGeneralSettings(preset, width, ref y);
-                    break;
-                case PresetEditorTab.Stats:
-                    DrawStatSettingsTable(preset, width, ref y);
-                    break;
-                case PresetEditorTab.ThingCategory:
-                    DrawThingCategorySettings(preset, width, ref y);
-                    break;
-                case PresetEditorTab.TradeTags:
-                    DrawPresetTradeTagSettings(preset, width, ref y);
-                    break;
-                case PresetEditorTab.Crafting:
-                    DrawCraftingSettings(preset, width, ref y);
-                    break;
-                case PresetEditorTab.Apparel:
-                    DrawPresetApparelSettings(preset, width, ref y);
-                    break;
-                case PresetEditorTab.Weapon:
-                    DrawPresetWeaponSettings(preset, width, ref y);
-                    break;
+                DrawCloneTargetTab(contentRect, preset);
+                editorContentHeightByTab[selectedEditorTab] = contentRect.height;
+                editorScrollByTab[selectedEditorTab] = Vector2.zero;
+            }
+            else
+            {
+                float knownHeight = editorContentHeightByTab.TryGetValue(selectedEditorTab, out float savedHeight) ? savedHeight : contentRect.height;
+                Rect view = new Rect(0f, 0f, contentRect.width - 18f, Mathf.Max(contentRect.height, knownHeight));
+                Vector2 scrollPosition = editorScrollByTab.TryGetValue(selectedEditorTab, out Vector2 previousScroll) ? previousScroll : Vector2.zero;
+                Widgets.BeginScrollView(contentRect, ref scrollPosition, view);
+                float y = 0f;
+                float width = view.width;
+                switch (selectedEditorTab)
+                {
+                    case PresetEditorTab.General: DrawPresetGeneralSettings(preset, width, ref y); break;
+                    case PresetEditorTab.Stats: DrawStatSettingsTable(preset, width, ref y); break;
+                    case PresetEditorTab.ThingCategory: DrawThingCategorySettings(preset, width, ref y); break;
+                    case PresetEditorTab.TradeTags: DrawPresetTradeTagSettings(preset, width, ref y); break;
+                    case PresetEditorTab.CraftingMaterials: DrawCraftingMaterialSettings(preset, width, ref y); break;
+                    case PresetEditorTab.CraftingOptions: DrawCraftingOptionSettings(preset, width, ref y); break;
+                    case PresetEditorTab.Apparel: DrawPresetApparelSettings(preset, width, ref y); break;
+                    case PresetEditorTab.Weapon: DrawPresetWeaponSettings(preset, width, ref y); break;
+                }
+                editorContentHeightByTab[selectedEditorTab] = Mathf.Max(contentRect.height, y + 60f);
+                editorScrollByTab[selectedEditorTab] = scrollPosition;
+                Widgets.EndScrollView();
             }
 
-            editorContentHeightByTab[selectedEditorTab] = Mathf.Max(scroll.height, y + 60f);
-            editorScrollByTab[selectedEditorTab] = currentScroll;
-            Widgets.EndScrollView();
+            const float actionWidth = 104f;
+            const float actionGap = 6f;
+            Rect deleteRect = new Rect(footer.xMax - actionWidth * 2f - actionGap, footer.y + 3f, actionWidth, 26f);
+            Rect saveRect = new Rect(deleteRect.xMax + actionGap, footer.y + 3f, actionWidth, 26f);
+            if (Widgets.ButtonText(deleteRect, "프리셋 삭제")) DeletePreset(preset);
+            TooltipHandler.TipRegion(deleteRect, "현재 프리셋과 연결된 복제 대상도 함께 삭제합니다.");
+            if (Widgets.ButtonText(saveRect, "저장")) mod.WriteSettings();
+            TooltipHandler.TipRegion(saveRect, "현재 프리셋의 모든 설정을 저장합니다.");
         }
 
         private static List<PresetEditorTab> GetAvailablePresetEditorTabs(EquipmentDefPreset preset)
         {
             var tabs = new List<PresetEditorTab>
             {
-                PresetEditorTab.General,
-                PresetEditorTab.Stats,
-                PresetEditorTab.ThingCategory,
-                PresetEditorTab.TradeTags,
-                PresetEditorTab.Crafting
+                PresetEditorTab.General, PresetEditorTab.Stats, PresetEditorTab.ThingCategory,
+                PresetEditorTab.TradeTags, PresetEditorTab.CraftingMaterials, PresetEditorTab.CraftingOptions
             };
-
-            if (preset.Target != EquipmentPresetTarget.Weapon)
-                tabs.Add(PresetEditorTab.Apparel);
-            if (preset.Target != EquipmentPresetTarget.Apparel)
-                tabs.Add(PresetEditorTab.Weapon);
-
+            if (preset.Target != EquipmentPresetTarget.Weapon) tabs.Add(PresetEditorTab.Apparel);
+            if (preset.Target != EquipmentPresetTarget.Apparel) tabs.Add(PresetEditorTab.Weapon);
+            tabs.Add(PresetEditorTab.CloneTargets);
             return tabs;
         }
 
@@ -448,13 +405,134 @@ namespace Lilly.EquipmentDefPresetCreator.UI
                 case PresetEditorTab.Stats: return "스탯";
                 case PresetEditorTab.ThingCategory: return "ThingCategory";
                 case PresetEditorTab.TradeTags: return "거래 태그";
-                case PresetEditorTab.Crafting: return "제작";
+                case PresetEditorTab.CraftingMaterials: return "제작 재료";
+                case PresetEditorTab.CraftingOptions: return "제작 옵션";
                 case PresetEditorTab.Apparel: return "의류";
                 case PresetEditorTab.Weapon: return "무기";
+                case PresetEditorTab.CloneTargets: return "복제 대상 의류";
                 default: return tab.ToString();
             }
         }
+        private void DrawPresetTabActionBar(Rect rect, EquipmentDefPreset preset, PresetEditorTab tabType)
+        {
+            string key = tabType.ToString();
+            if (!tabPresetNameBuffers.TryGetValue(key, out string name)) name = string.Empty;
+            const float gap = 4f;
+            float buttonWidth = Mathf.Max(48f, (rect.width - 132f - gap * 4f) / 4f);
+            float nameWidth = Mathf.Max(70f, rect.width - buttonWidth * 4f - gap * 4f);
+            if (nameWidth > 190f) { buttonWidth = (rect.width - 190f - gap * 4f) / 4f; nameWidth = 190f; }
+            Rect nameRect = new Rect(rect.x, rect.y, nameWidth, rect.height);
+            tabPresetNameBuffers[key] = Widgets.TextField(nameRect, name ?? string.Empty);
+            TooltipHandler.TipRegion(nameRect, "현재 탭 설정 템플릿 이름입니다.");
+            Rect copyRect = new Rect(nameRect.xMax + gap, rect.y, buttonWidth, rect.height);
+            if (Widgets.ButtonText(copyRect, "복사"))
+            {
+                if (tabType == PresetEditorTab.CloneTargets) SaveSelectionForPreset(preset);
+                copiedTabPresetSnapshot = ClonePreset(preset);
+                copiedTabPresetType = key;
+                Messages.Message(PresetEditorTabLabel(tabType) + " 탭 설정을 임시 복사했습니다.", MessageTypeDefOf.PositiveEvent, false);
+            }
+            Rect pasteRect = new Rect(copyRect.xMax + gap, rect.y, buttonWidth, rect.height);
+            bool canPaste = copiedTabPresetSnapshot != null && string.Equals(copiedTabPresetType, key, StringComparison.Ordinal);
+            if (Widgets.ButtonText(pasteRect, "붙여넣기"))
+            {
+                if (!canPaste) Messages.Message("같은 종류의 탭을 먼저 복사해야 붙여넣을 수 있습니다.", MessageTypeDefOf.RejectInput, false);
+                else { ApplyPresetTabSnapshot(copiedTabPresetSnapshot, preset, tabType); Messages.Message(PresetEditorTabLabel(tabType) + " 탭 설정을 붙여넣었습니다.", MessageTypeDefOf.PositiveEvent, false); }
+            }
+            Rect saveRect = new Rect(pasteRect.xMax + gap, rect.y, buttonWidth, rect.height);
+            if (Widgets.ButtonText(saveRect, "저장")) SavePresetTabTemplate(preset, tabType);
+            Rect loadRect = new Rect(saveRect.xMax + gap, rect.y, buttonWidth, rect.height);
+            if (Widgets.ButtonText(loadRect, "불러오기")) OpenPresetTabTemplateMenu(preset, tabType);
+        }
 
+        private void SavePresetTabTemplate(EquipmentDefPreset preset, PresetEditorTab tabType)
+        {
+            string key = tabType.ToString();
+            string name = tabPresetNameBuffers.TryGetValue(key, out string buffer) ? (buffer ?? string.Empty).Trim() : string.Empty;
+            if (name.Length == 0) { Messages.Message("저장할 탭 설정 이름을 입력하세요.", MessageTypeDefOf.RejectInput, false); return; }
+            if (tabType == PresetEditorTab.CloneTargets) SaveSelectionForPreset(preset);
+            EquipmentPresetTabPreset saved = settings.PresetTabPresets.FirstOrDefault(item =>
+                string.Equals(item.TabType, key, StringComparison.Ordinal) && string.Equals(item.Name, name, StringComparison.OrdinalIgnoreCase));
+            if (saved == null) { saved = new EquipmentPresetTabPreset(); settings.PresetTabPresets.Add(saved); }
+            saved.TabType = key;
+            saved.Name = name;
+            saved.Snapshot = ClonePreset(preset);
+            mod.WriteSettings();
+            Messages.Message(PresetEditorTabLabel(tabType) + " 탭 설정을 저장했습니다: " + name, MessageTypeDefOf.TaskCompletion, false);
+        }
+
+        private void OpenPresetTabTemplateMenu(EquipmentDefPreset preset, PresetEditorTab tabType)
+        {
+            string key = tabType.ToString();
+            List<EquipmentPresetTabPreset> templates = settings.PresetTabPresets
+                .Where(item => item != null && item.Snapshot != null && string.Equals(item.TabType, key, StringComparison.Ordinal))
+                .OrderBy(item => item.Name, StringComparer.OrdinalIgnoreCase).ToList();
+            if (templates.Count == 0) { Messages.Message("이 탭에 저장된 설정이 없습니다.", MessageTypeDefOf.RejectInput, false); return; }
+            var options = templates.Select(item => new FloatMenuOption(item.Name, () =>
+            {
+                ApplyPresetTabSnapshot(item.Snapshot, preset, tabType);
+                tabPresetNameBuffers[key] = item.Name;
+                mod.WriteSettings();
+                Messages.Message(PresetEditorTabLabel(tabType) + " 탭 설정을 불러왔습니다: " + item.Name, MessageTypeDefOf.TaskCompletion, false);
+            })).ToList();
+            Find.WindowStack.Add(new FloatMenu(options, PresetEditorTabLabel(tabType) + " 설정"));
+        }
+
+        private void ApplyPresetTabSnapshot(EquipmentDefPreset source, EquipmentDefPreset target, PresetEditorTab tabType)
+        {
+            if (source == null || target == null) return;
+            switch (tabType)
+            {
+                case PresetEditorTab.General:
+                    target.Target = source.Target; target.Name = source.Name; target.Description = source.Description;
+                    target.DefNamePrefix = source.DefNamePrefix; target.LabelSuffix = source.LabelSuffix;
+                    target.OverrideDescription = source.OverrideDescription; target.CustomDescription = source.CustomDescription;
+                    target.OverrideStackLimit = source.OverrideStackLimit; target.StackLimit = source.StackLimit;
+                    break;
+                case PresetEditorTab.Stats:
+                    target.StatBases = CloneStats(source.StatBases); target.StatFactors = CloneStats(source.StatFactors); target.StatOffsets = CloneStats(source.StatOffsets);
+                    break;
+                case PresetEditorTab.ThingCategory:
+                    target.OverrideThingCategories = source.OverrideThingCategories; target.UseLillyEquipmentPresetCategory = source.UseLillyEquipmentPresetCategory;
+                    target.ThingCategoryDefNames = new List<string>(source.ThingCategoryDefNames ?? new List<string>());
+                    break;
+                case PresetEditorTab.TradeTags:
+                    target.ReplaceTradeTags = source.ReplaceTradeTags; target.TradeTags = new List<string>(source.TradeTags ?? new List<string>());
+                    break;
+                case PresetEditorTab.CraftingMaterials:
+                    target.OverrideCraftingCosts = source.OverrideCraftingCosts; target.CraftingCosts = CloneCraftingCosts(source.CraftingCosts);
+                    craftingCostCountBuffers.Clear(); pendingCraftingMaterialDefNames.Clear();
+                    break;
+                case PresetEditorTab.CraftingOptions:
+                    target.OverrideRecipeWorkAmount = source.OverrideRecipeWorkAmount; target.RecipeWorkAmount = source.RecipeWorkAmount;
+                    target.OverrideCostStuffCount = source.OverrideCostStuffCount; target.CostStuffCount = source.CostStuffCount;
+                    target.OverrideStuffCategories = source.OverrideStuffCategories; target.StuffCategoryDefNames = new List<string>(source.StuffCategoryDefNames ?? new List<string>());
+                    target.RecipeUserMode = source.RecipeUserMode; target.RecipeUserDefNames = new List<string>(source.RecipeUserDefNames ?? new List<string>());
+                    target.DedicatedEquipmentWorkTableDefaultInitialized = source.DedicatedEquipmentWorkTableDefaultInitialized;
+                    break;
+                case PresetEditorTab.Apparel:
+                    target.ReplaceApparelTags = source.ReplaceApparelTags; target.ApparelTags = new List<string>(source.ApparelTags ?? new List<string>());
+                    target.ReplaceBodyPartGroups = source.ReplaceBodyPartGroups; target.BodyPartGroupDefNames = new List<string>(source.BodyPartGroupDefNames ?? new List<string>());
+                    target.ReplaceApparelLayers = source.ReplaceApparelLayers; target.ApparelLayerDefNames = new List<string>(source.ApparelLayerDefNames ?? new List<string>());
+                    break;
+                case PresetEditorTab.Weapon:
+                    target.OverrideMeleePower = source.OverrideMeleePower; target.MeleePower = source.MeleePower;
+                    target.OverrideMeleeArmorPenetration = source.OverrideMeleeArmorPenetration; target.MeleeArmorPenetration = source.MeleeArmorPenetration;
+                    target.OverrideMeleeCooldown = source.OverrideMeleeCooldown; target.MeleeCooldown = source.MeleeCooldown;
+                    target.OverrideRangedRange = source.OverrideRangedRange; target.RangedRange = source.RangedRange;
+                    target.OverrideBurstShotCount = source.OverrideBurstShotCount; target.BurstShotCount = source.BurstShotCount;
+                    target.OverrideRangedWarmup = source.OverrideRangedWarmup; target.RangedWarmup = source.RangedWarmup;
+                    target.OverrideRangedCooldown = source.OverrideRangedCooldown; target.RangedCooldown = source.RangedCooldown;
+                    break;
+                case PresetEditorTab.CloneTargets:
+                    target.SelectedSourceDefNames = FilterSelectionForPreset(source.SelectedSourceDefNames, target);
+                    selectedSourceNames.Clear(); foreach (string defName in target.SelectedSourceDefNames) selectedSourceNames.Add(defName);
+                    break;
+            }
+            target.EnsureDefaults();
+            if (tabType == PresetEditorTab.CloneTargets) SaveSelectionForPreset(target);
+            mod.WriteSettings();
+        }
         private void DrawPresetGeneralSettings(EquipmentDefPreset preset, float width, ref float y)
         {
             DrawTarget(preset, width, ref y);
@@ -601,7 +679,7 @@ namespace Lilly.EquipmentDefPresetCreator.UI
                     ref thingCategorySearch, width, ref y);
         }
 
-        private void DrawCraftingSettings(EquipmentDefPreset preset, float width, ref float y)
+        private void DrawCraftingMaterialSettings(EquipmentDefPreset preset, float width, ref float y)
         {
             Section("제작 재료", width, ref y);
             Rect costToggle = new Rect(0f, y, width, 24f);
@@ -659,8 +737,7 @@ namespace Lilly.EquipmentDefPresetCreator.UI
                     y += 23f;
                 }
 
-                DrawDefList("추가할 제작 재료 후보", pendingCraftingMaterialDefNames,
-                    GetAvailableCraftingMaterials(), ref craftingMaterialSearch, width, ref y);
+                DrawCraftingMaterialTree(pendingCraftingMaterialDefNames, width, ref y);
                 Rect addCostsRect = new Rect(0f, y, width, 25f);
                 if (Widgets.ButtonText(addCostsRect,
                     "선택한 재료 추가 (" + pendingCraftingMaterialDefNames.Count + ")"))
@@ -684,6 +761,10 @@ namespace Lilly.EquipmentDefPresetCreator.UI
                 y += 24f;
             }
 
+        }
+
+        private void DrawCraftingOptionSettings(EquipmentDefPreset preset, float width, ref float y)
+        {
             Section("제작 작업량", width, ref y);
             DrawIntOverride("작업량 직접 설정", ref preset.OverrideRecipeWorkAmount,
                 ref preset.RecipeWorkAmount, width, ref y,
@@ -722,19 +803,285 @@ namespace Lilly.EquipmentDefPresetCreator.UI
 
         private List<ThingDef> GetAvailableCraftingMaterials()
         {
-            if (availableCraftingMaterials == null)
-            {
-                availableCraftingMaterials = DefDatabase<ThingDef>.AllDefsListForReading
-                    .Where(def => def != null
-                        && def.category == ThingCategory.Item
-                        && def.apparel == null
-                        && def.equipmentType == EquipmentType.None)
-                    .OrderBy(def => def.label ?? def.defName, StringComparer.OrdinalIgnoreCase)
-                    .ThenBy(def => def.defName, StringComparer.Ordinal)
-                    .ToList();
-            }
-            return availableCraftingMaterials;
+            return DefDatabase<ThingDef>.AllDefsListForReading
+                .Where(def => def != null && def.category == ThingCategory.Item
+                    && def.apparel == null && def.equipmentType == EquipmentType.None)
+                .OrderBy(def => def.label ?? def.defName, StringComparer.OrdinalIgnoreCase)
+                .ThenBy(def => def.defName, StringComparer.Ordinal).ToList();
         }
+
+        private CraftingMaterialCategoryNode BuildCraftingMaterialCategoryNode(
+            ThingCategoryDef category, HashSet<string> availableNames, HashSet<string> visited)
+        {
+            if (category == null || string.IsNullOrWhiteSpace(category.defName)
+                || !visited.Add(category.defName)) return null;
+            var node = new CraftingMaterialCategoryNode { Category = category };
+            if (category.childThingDefs != null)
+                node.Materials.AddRange(category.childThingDefs
+                    .Where(def => def != null && availableNames.Contains(def.defName))
+                    .GroupBy(def => def.defName, StringComparer.Ordinal)
+                    .Select(group => group.First())
+                    .OrderBy(def => def.label ?? def.defName, StringComparer.OrdinalIgnoreCase)
+                    .ThenBy(def => def.defName, StringComparer.Ordinal));
+            foreach (ThingCategoryDef child in (category.childCategories ?? new List<ThingCategoryDef>())
+                .Where(def => def != null)
+                .OrderBy(def => def.LabelCap.ToString(), StringComparer.OrdinalIgnoreCase)
+                .ThenBy(def => def.defName, StringComparer.Ordinal))
+            {
+                CraftingMaterialCategoryNode childNode = BuildCraftingMaterialCategoryNode(child, availableNames, visited);
+                if (childNode != null) node.Children.Add(childNode);
+            }
+            return node;
+        }
+
+        private static bool MatchesCraftingMaterialCategory(ThingCategoryDef category, string search)
+        {
+            return category != null && !string.IsNullOrWhiteSpace(search)
+                && ((category.label ?? string.Empty).IndexOf(search, StringComparison.OrdinalIgnoreCase) >= 0
+                    || (category.defName ?? string.Empty).IndexOf(search, StringComparison.OrdinalIgnoreCase) >= 0);
+        }
+
+        private static bool MatchesCraftingMaterial(ThingDef def, string search)
+        {
+            if (def == null) return false;
+            if (string.IsNullOrWhiteSpace(search)) return true;
+            return (def.label ?? string.Empty).IndexOf(search, StringComparison.OrdinalIgnoreCase) >= 0
+                || (def.defName ?? string.Empty).IndexOf(search, StringComparison.OrdinalIgnoreCase) >= 0
+                || (def.modContentPack?.Name ?? string.Empty).IndexOf(search, StringComparison.OrdinalIgnoreCase) >= 0
+                || (def.modContentPack?.PackageId ?? string.Empty).IndexOf(search, StringComparison.OrdinalIgnoreCase) >= 0;
+        }
+
+        private static int CountCraftingMaterialMatches(
+            CraftingMaterialCategoryNode node, string search, bool inherited)
+        {
+            if (node == null) return 0;
+            bool all = inherited || MatchesCraftingMaterialCategory(node.Category, search);
+            int count = node.Materials.Count(def => all || MatchesCraftingMaterial(def, search));
+            foreach (CraftingMaterialCategoryNode child in node.Children)
+                count += CountCraftingMaterialMatches(child, search, all);
+            return count;
+        }
+
+        private static int CountSelectedCraftingMaterialMatches(
+            CraftingMaterialCategoryNode node, string search, HashSet<string> selected, bool inherited)
+        {
+            if (node == null) return 0;
+            bool all = inherited || MatchesCraftingMaterialCategory(node.Category, search);
+            int count = node.Materials.Count(def =>
+                (all || MatchesCraftingMaterial(def, search)) && selected.Contains(def.defName));
+            foreach (CraftingMaterialCategoryNode child in node.Children)
+                count += CountSelectedCraftingMaterialMatches(child, search, selected, all);
+            return count;
+        }
+
+        private void DrawCraftingMaterialTree(List<string> selected, float width, ref float y)
+        {
+            selected ??= new List<string>();
+            var selectedSet = new HashSet<string>(selected, StringComparer.Ordinal);
+            List<ThingDef> available = GetAvailableCraftingMaterials();
+            var availableNames = new HashSet<string>(available.Select(def => def.defName), StringComparer.Ordinal);
+            string search = (craftingMaterialSearch ?? string.Empty).Trim();
+
+            Rect heading = new Rect(0f, y, width - 154f, 22f);
+            Widgets.Label(heading, "추가할 제작 재료 후보 (" + selectedSet.Count + " / " + available.Count + ")");
+            TooltipHandler.TipRegion(heading, "게임의 ThingCategoryDef 상위·하위 분류에 따라 재료 후보를 표시합니다.");
+            Rect selectAll = new Rect(width - 150f, y, 73f, 22f);
+            if (Widgets.ButtonText(selectAll, "전체 선택"))
+                foreach (ThingDef item in available.Where(def => MatchesCraftingMaterial(def, search))) selectedSet.Add(item.defName);
+            Rect deselectAll = new Rect(width - 73f, y, 73f, 22f);
+            if (Widgets.ButtonText(deselectAll, "선택 해제"))
+                foreach (ThingDef item in available.Where(def => MatchesCraftingMaterial(def, search))) selectedSet.Remove(item.defName);
+            y += 23f;
+
+            DrawOptionListActionBar("Def|추가할 제작 재료 후보", selectedSet, selected, width, ref y);
+            Rect searchRect = new Rect(0f, y, width, 23f);
+            craftingMaterialSearch = Widgets.TextField(searchRect, craftingMaterialSearch ?? string.Empty);
+            TooltipHandler.TipRegion(searchRect, "재료명, DefName, 출처 모드 또는 PackageId를 검색합니다. 분류명을 검색하면 하위 재료도 표시합니다.");
+            y += 26f;
+            search = (craftingMaterialSearch ?? string.Empty).Trim();
+
+            List<ThingCategoryDef> categories = DefDatabase<ThingCategoryDef>.AllDefsListForReading
+                .Where(def => def != null).OrderBy(def => def.defName, StringComparer.Ordinal).ToList();
+            var visited = new HashSet<string>(StringComparer.Ordinal);
+            var roots = new List<CraftingMaterialCategoryNode>();
+            foreach (ThingCategoryDef root in categories.Where(def => def.parent == null)
+                .OrderBy(def => def.LabelCap.ToString(), StringComparer.OrdinalIgnoreCase)
+                .ThenBy(def => def.defName, StringComparer.Ordinal))
+            {
+                CraftingMaterialCategoryNode node = BuildCraftingMaterialCategoryNode(root, availableNames, visited);
+                if (node != null) roots.Add(node);
+            }
+            foreach (ThingCategoryDef category in categories.Where(def => !visited.Contains(def.defName)))
+            {
+                CraftingMaterialCategoryNode node = BuildCraftingMaterialCategoryNode(category, availableNames, visited);
+                if (node != null) roots.Add(node);
+            }
+
+            var categorized = new HashSet<string>(StringComparer.Ordinal);
+            foreach (CraftingMaterialCategoryNode root in roots)
+            {
+                DrawCraftingMaterialCategory(root, selectedSet, search, width, ref y, 0, false);
+                CollectCraftingMaterialNames(root, categorized);
+            }
+
+            List<ThingDef> loose = available.Where(def => !categorized.Contains(def.defName)
+                && MatchesCraftingMaterial(def, search)).ToList();
+            DrawCraftingMaterialLooseItems("분류 없음", loose, selectedSet, width, ref y, "CraftingMaterials|Uncategorized");
+
+            List<string> missing = selectedSet.Where(name => !availableNames.Contains(name))
+                .OrderBy(name => name, StringComparer.OrdinalIgnoreCase).ToList();
+            if (missing.Count > 0)
+            {
+                const string key = "CraftingMaterials|Missing";
+                bool collapsed = collapsedCraftingMaterialCategories.Contains(key);
+                Rect header = new Rect(0f, y, width, 23f);
+                if (Widgets.ButtonText(header, (collapsed ? "▶ " : "▼ ") + "저장된 항목 (현재 Def 없음) (" + missing.Count + ")"))
+                {
+                    if (collapsed) collapsedCraftingMaterialCategories.Remove(key);
+                    else collapsedCraftingMaterialCategories.Add(key);
+                }
+                y += 24f;
+                if (!collapsed)
+                {
+                    foreach (string name in missing)
+                    {
+                        bool active = selectedSet.Contains(name);
+                        DrawCheckboxWithLabel(new Rect(12f, y, width - 12f, 22f), name, ref active);
+                        if (active) selectedSet.Add(name);
+                        else selectedSet.Remove(name);
+                        y += 23f;
+                    }
+                }
+            }
+            selected.Clear();
+            selected.AddRange(selectedSet.OrderBy(name => name, StringComparer.OrdinalIgnoreCase));
+            y += 5f;
+        }
+
+        private static void CollectCraftingMaterialNames(
+            CraftingMaterialCategoryNode node, HashSet<string> names)
+        {
+            if (node == null) return;
+            foreach (ThingDef item in node.Materials) names.Add(item.defName);
+            foreach (CraftingMaterialCategoryNode child in node.Children)
+                CollectCraftingMaterialNames(child, names);
+        }
+
+        private void DrawCraftingMaterialCategory(
+            CraftingMaterialCategoryNode node, HashSet<string> selected, string search,
+            float width, ref float y, int depth, bool inherited)
+        {
+            bool includeAll = inherited || MatchesCraftingMaterialCategory(node.Category, search);
+            int count = CountCraftingMaterialMatches(node, search, inherited);
+            if (count == 0) return;
+            int selectedCount = CountSelectedCraftingMaterialMatches(node, search, selected, inherited);
+            string key = "CraftingMaterials|" + node.Category.defName;
+            bool collapsed = collapsedCraftingMaterialCategories.Contains(key);
+            float indent = Mathf.Min(depth * 14f, width * 0.25f);
+            Rect header = new Rect(indent, y, Mathf.Max(60f, width - indent), 24f);
+            string label = (collapsed ? "▶ " : "▼ ") + node.Category.LabelCap
+                + " (" + count + ")" + (selectedCount > 0 ? " · 선택 " + selectedCount : "");
+            if (Widgets.ButtonText(header, Text.ClampTextWithEllipsis(header, label)))
+            {
+                if (collapsed) collapsedCraftingMaterialCategories.Remove(key);
+                else collapsedCraftingMaterialCategories.Add(key);
+            }
+            TooltipHandler.TipRegion(header, "ThingCategoryDef: " + node.Category.defName
+                + "\n하위 재료 수: " + count + "\n선택 수: " + selectedCount
+                + "\n클릭하여 분류를 접거나 펼칩니다.");
+            y += 25f;
+            if (collapsed) return;
+
+            List<ThingDef> direct = node.Materials
+                .Where(def => includeAll || MatchesCraftingMaterial(def, search)).ToList();
+            foreach (var group in direct
+                .GroupBy(def => def.modContentPack?.PackageId ?? "__CORE__", StringComparer.Ordinal)
+                .OrderBy(group => group.First().modContentPack?.Name ?? "Core", StringComparer.OrdinalIgnoreCase)
+                .ThenBy(group => group.Key, StringComparer.Ordinal))
+            {
+                DrawCraftingMaterialModGroup(node.Category, group.ToList(), selected, width, ref y, depth + 1);
+            }
+            foreach (CraftingMaterialCategoryNode child in node.Children)
+                DrawCraftingMaterialCategory(child, selected, search, width, ref y, depth + 1, includeAll);
+        }
+
+        private void DrawCraftingMaterialModGroup(
+            ThingCategoryDef category, List<ThingDef> materials, HashSet<string> selected,
+            float width, ref float y, int depth)
+        {
+            if (materials == null || materials.Count == 0) return;
+            string modKey = materials[0].modContentPack?.PackageId ?? "__CORE__";
+            string modLabel = materials[0].modContentPack?.Name ?? "Core";
+            string key = "CraftingMaterialsMod|" + category.defName + "|" + modKey;
+            bool collapsed = collapsedOptionGroups.Contains(key);
+            int selectedCount = materials.Count(def => selected.Contains(def.defName));
+            float indent = Mathf.Min(depth * 14f, width * 0.30f);
+            const float actionWidth = 68f;
+            const float gap = 3f;
+            float labelWidth = Mathf.Max(45f, width - indent - actionWidth * 2f - gap * 2f);
+            Rect labelRect = new Rect(indent, y, labelWidth, 22f);
+            string label = (collapsed ? "▶ " : "▼ ") + modLabel
+                + " (" + materials.Count + ")" + (selectedCount > 0 ? " · 선택 " + selectedCount : "");
+            if (Widgets.ButtonText(labelRect, Text.ClampTextWithEllipsis(labelRect, label)))
+            {
+                if (collapsed) collapsedOptionGroups.Remove(key);
+                else collapsedOptionGroups.Add(key);
+            }
+            TooltipHandler.TipRegion(labelRect, "출처 모드: " + modLabel
+                + (modKey == "__CORE__" ? "" : "\nPackageId: " + modKey));
+            Rect selectRect = new Rect(labelRect.xMax + gap, y, actionWidth, 22f);
+            if (Widgets.ButtonText(selectRect, "모두 선택"))
+                foreach (ThingDef item in materials) selected.Add(item.defName);
+            Rect deselectRect = new Rect(selectRect.xMax + gap, y, actionWidth, 22f);
+            if (Widgets.ButtonText(deselectRect, "선택 해제"))
+                foreach (ThingDef item in materials) selected.Remove(item.defName);
+            y += 23f;
+            if (collapsed) return;
+            foreach (ThingDef material in materials)
+            {
+                bool active = selected.Contains(material.defName);
+                float itemIndent = Mathf.Min(indent + 12f, width * 0.30f);
+                Rect itemRect = new Rect(itemIndent, y, Mathf.Max(50f, width - itemIndent), 22f);
+                DrawCheckboxWithLabel(itemRect, material.LabelCap + " [" + material.defName + "]", ref active);
+                TooltipHandler.TipRegion(itemRect, "재료: " + material.LabelCap
+                    + "\nDefName: " + material.defName
+                    + "\nThingCategory: " + category.LabelCap
+                    + "\n출처 모드: " + modLabel
+                    + (modKey == "__CORE__" ? "" : "\nPackageId: " + modKey));
+                if (active) selected.Add(material.defName);
+                else selected.Remove(material.defName);
+                y += 23f;
+            }
+        }
+
+        private void DrawCraftingMaterialLooseItems(
+            string label, List<ThingDef> materials, HashSet<string> selected,
+            float width, ref float y, string key)
+        {
+            if (materials == null || materials.Count == 0) return;
+            bool collapsed = collapsedCraftingMaterialCategories.Contains(key);
+            int selectedCount = materials.Count(def => selected.Contains(def.defName));
+            Rect header = new Rect(0f, y, width, 23f);
+            if (Widgets.ButtonText(header, (collapsed ? "▶ " : "▼ ") + label
+                + " (" + materials.Count + ")" + (selectedCount > 0 ? " · 선택 " + selectedCount : "")))
+            {
+                if (collapsed) collapsedCraftingMaterialCategories.Remove(key);
+                else collapsedCraftingMaterialCategories.Add(key);
+            }
+            y += 24f;
+            if (collapsed) return;
+            foreach (ThingDef item in materials)
+            {
+                bool active = selected.Contains(item.defName);
+                DrawCheckboxWithLabel(new Rect(12f, y, width - 12f, 22f),
+                    item.LabelCap + " [" + item.defName + "]", ref active);
+                if (active) selected.Add(item.defName);
+                else selected.Remove(item.defName);
+                y += 23f;
+            }
+        }
+
+
 
         private void DrawRecipeUserMode(EquipmentDefPreset preset, float width, ref float y)
         {
@@ -1882,123 +2229,20 @@ namespace Lilly.EquipmentDefPresetCreator.UI
             y += 26f;
         }
 
-        private void DrawCloneWork(Rect rect)
+        private void DrawCloneTargetTab(Rect rect, EquipmentDefPreset preset)
         {
-            const float gap = 8f;
-            float leftWidth = Mathf.Clamp(rect.width * 0.135f, 110f, 210f);
-            float remainingWidth = Mathf.Max(0f, rect.width - leftWidth - gap * 2f);
-            float filterWidth = Mathf.Min(
-                Mathf.Clamp(rect.width * 0.23f, 210f, 320f),
-                Mathf.Max(170f, remainingWidth * 0.38f));
-            float sourceWidth = Mathf.Max(0f, remainingWidth - filterWidth);
-
-            Rect left = new Rect(rect.x, rect.y, leftWidth, rect.height);
-            Rect source = new Rect(left.xMax + gap, rect.y, sourceWidth, rect.height);
-            Rect filters = new Rect(source.xMax + gap, rect.y, filterWidth, rect.height);
-
-            DrawPresetSelector(left);
-            DrawSourceAndBindings(source);
-            DrawSourceFilterPanel(filters, settings.GetPreset(selectedPresetForCloneId));
+            const float gap = 7f;
+            float filterWidth = Mathf.Clamp(rect.width * 0.25f, 205f, 300f);
+            filterWidth = Mathf.Min(filterWidth, Mathf.Max(170f, rect.width * 0.42f));
+            float sourceWidth = Mathf.Max(120f, rect.width - filterWidth - gap);
+            Rect sourceRect = new Rect(rect.x, rect.y, sourceWidth, rect.height);
+            Rect filterRect = new Rect(sourceRect.xMax + gap, rect.y, Mathf.Max(0f, rect.xMax - sourceRect.xMax - gap), rect.height);
+            DrawSourceAndBindings(sourceRect, preset);
+            DrawSourceFilterPanel(filterRect, preset);
         }
-
-
-        private void DrawPresetSelector(Rect rect)
-        {
-            Widgets.DrawMenuSection(rect);
-            Rect inner = rect.ContractedBy(6f);
-            Rect titleRect = new Rect(inner.x, inner.y, inner.width, 24f);
-            Widgets.Label(titleRect, "적용 프리셋");
-            TooltipHandler.TipRegion(titleRect, "원본 장비에 적용할 프리셋을 목록에서 직접 선택합니다.");
-
-            Rect searchRect = new Rect(inner.x, inner.y + 26f, inner.width, 23f);
-            clonePresetSearch = Widgets.TextField(searchRect, clonePresetSearch ?? "");
-            TooltipHandler.TipRegion(searchRect, "프리셋 이름 또는 분류명으로 검색합니다.");
-
-            EquipmentDefPreset current = settings.GetPreset(selectedPresetForCloneId);
-            Rect infoRect = new Rect(inner.x, searchRect.yMax + 3f, inner.width, 37f);
-            Widgets.Label(infoRect, current == null
-                ? "선택된 프리셋 없음"
-                : "선택: " + current.Name + "\n유형: " + TargetLabel(current.Target));
-            TooltipHandler.TipRegion(infoRect, "현재 선택한 프리셋입니다. 오른쪽 장비 목록은 적용 유형에 맞춰 표시됩니다.");
-
-            float listY = infoRect.yMax + 4f;
-            Rect listRect = new Rect(inner.x, listY, inner.width, inner.yMax - listY);
-            List<EquipmentPresetCategory> categories = settings.Categories
-                .OrderBy(category => category.Name, StringComparer.OrdinalIgnoreCase).ToList();
-
-            float contentHeight = 0f;
-            foreach (EquipmentPresetCategory category in categories)
-            {
-                int count = settings.Presets.Count(preset => preset.CategoryId == category.Id
-                    && IsClonePresetVisible(preset, category));
-                if (count > 0) contentHeight += 24f + count * 42f + 3f;
-            }
-
-            Rect viewRect = new Rect(0f, 0f, Mathf.Max(0f, listRect.width - 16f),
-                Mathf.Max(listRect.height, contentHeight));
-            Widgets.BeginScrollView(listRect, ref clonePresetScroll, viewRect);
-            float rowY = 0f;
-            foreach (EquipmentPresetCategory category in categories)
-            {
-                List<EquipmentDefPreset> presets = settings.Presets
-                    .Where(preset => preset.CategoryId == category.Id)
-                    .Where(preset => IsClonePresetVisible(preset, category))
-                    .OrderBy(preset => preset.Name, StringComparer.OrdinalIgnoreCase).ToList();
-                if (presets.Count == 0) continue;
-
-                Rect categoryRect = new Rect(0f, rowY, viewRect.width, 22f);
-                Widgets.DrawBoxSolid(categoryRect, new Color(0f, 0f, 0f, 0.22f));
-                Widgets.Label(new Rect(categoryRect.x + 4f, categoryRect.y + 2f,
-                    categoryRect.width - 8f, 19f), category.Name + " (" + presets.Count + ")");
-                TooltipHandler.TipRegion(categoryRect, "이 분류에 속한 프리셋 목록입니다.");
-                rowY += 24f;
-
-                foreach (EquipmentDefPreset preset in presets)
-                {
-                    Rect row = new Rect(0f, rowY, viewRect.width, 39f);
-                    if (preset.Id == selectedPresetForCloneId) Widgets.DrawHighlightSelected(row);
-                    else if (Mouse.IsOver(row)) Widgets.DrawHighlight(row);
-
-                    if (Widgets.ButtonInvisible(row))
-                    {
-                        SaveSelectionForPreset(settings.GetPreset(selectedPresetForCloneId));
-                        SaveSourceScrollForCurrentCategory();
-                        selectedPresetForCloneId = preset.Id;
-                        statNumericBuffers.Clear();
-                        LoadSelectionForPreset(preset);
-                        RestoreSourceScrollForCategory(preset.CategoryId);
-                    }
-
-                    GameFont oldFont = Text.Font;
-                    Text.Font = GameFont.Tiny;
-                    Rect nameRect = new Rect(row.x + 4f, row.y + 3f, row.width - 8f, 17f);
-                    Widgets.Label(nameRect, Text.ClampTextWithEllipsis(nameRect, preset.Name));
-                    Widgets.Label(new Rect(row.x + 4f, row.y + 20f, row.width - 8f, 16f),
-                        TargetLabel(preset.Target) + " · 장비 " + (preset.SelectedSourceDefNames?.Count ?? 0));
-                    Text.Font = oldFont;
-                    TooltipHandler.TipRegion(row,
-                        preset.Name + "\n분류: " + category.Name
-                        + "\n유형: " + TargetLabel(preset.Target)
-                        + "\n저장된 장비 선택: " + (preset.SelectedSourceDefNames?.Count ?? 0)
-                        + "\n클릭하여 이 프리셋을 선택합니다.");
-                    rowY += 42f;
-                }
-                rowY += 3f;
-            }
-            Widgets.EndScrollView();
-        }
-
-        private bool IsClonePresetVisible(EquipmentDefPreset preset, EquipmentPresetCategory category)
-        {
-            string query = (clonePresetSearch ?? string.Empty).Trim();
-            return query.Length == 0
-                || (preset.Name ?? string.Empty).IndexOf(query, StringComparison.OrdinalIgnoreCase) >= 0
-                || (category.Name ?? string.Empty).IndexOf(query, StringComparison.OrdinalIgnoreCase) >= 0;
-        }
-
         private void SaveSourceScrollForCurrentCategory()
         {
-            EquipmentDefPreset currentPreset = settings.GetPreset(selectedPresetForCloneId);
+            EquipmentDefPreset currentPreset = settings.GetPreset(selectedPresetId);
             if (!string.IsNullOrWhiteSpace(currentPreset?.CategoryId))
                 sourceScrollByCategory[currentPreset.CategoryId] = sourceScroll;
         }
@@ -2050,7 +2294,7 @@ namespace Lilly.EquipmentDefPresetCreator.UI
         }
 
 
-        private void DrawSourceAndBindings(Rect rect)
+        private void DrawSourceAndBindings(Rect rect, EquipmentDefPreset preset)
         {
             Widgets.DrawMenuSection(rect);
             Rect inner = rect.ContractedBy(8f);
@@ -2058,7 +2302,6 @@ namespace Lilly.EquipmentDefPresetCreator.UI
             Widgets.Label(titleRect, "원본 장비 선택");
             TooltipHandler.TipRegion(titleRect, "현재 프리셋 유형에 맞는 장비를 출처 모드별로 묶어 표시합니다.");
 
-            EquipmentDefPreset preset = settings.GetPreset(selectedPresetForCloneId);
             if (preset == null)
             {
                 Widgets.Label(new Rect(inner.x, inner.y + 30f, inner.width, 30f), "왼쪽 목록에서 프리셋을 선택하세요.");
@@ -2072,25 +2315,6 @@ namespace Lilly.EquipmentDefPresetCreator.UI
             y += 26f;
 
             const float gap = 5f;
-            float nameWidth = inner.width * 0.38f;
-            Rect listNameRect = new Rect(inner.x, y, nameWidth, 23f);
-            selectionListName = Widgets.TextField(listNameRect, selectionListName ?? "");
-            TooltipHandler.TipRegion(listNameRect, "저장할 장비 선택 목록의 이름을 입력합니다.");
-            float actionWidth = (inner.width - nameWidth - gap * 3f) / 3f;
-
-            Rect saveRect = new Rect(listNameRect.xMax + gap, y, actionWidth, 23f);
-            if (Widgets.ButtonText(saveRect, "목록 저장")) SaveCurrentSelectionList(preset);
-            TooltipHandler.TipRegion(saveRect, "현재 선택한 장비 목록을 이름을 붙여 저장합니다. 같은 이름이면 덮어씁니다.");
-
-            Rect loadRect = new Rect(saveRect.xMax + gap, y, actionWidth, 23f);
-            if (Widgets.ButtonText(loadRect, "목록 불러오기")) OpenSelectionListMenu(preset);
-            TooltipHandler.TipRegion(loadRect, "저장한 장비 선택 목록을 현재 프리셋에 불러옵니다.");
-
-            Rect copyRect = new Rect(loadRect.xMax + gap, y, actionWidth, 23f);
-            if (Widgets.ButtonText(copyRect, "다른 프리셋에 복사")) OpenCopySelectionTargetMenu(preset);
-            TooltipHandler.TipRegion(copyRect, "현재 선택 장비 목록을 다른 프리셋에 복사합니다. 호환되지 않는 장비는 제외합니다.");
-            y += 28f;
-
             float buttonWidth = (inner.width - gap * 2f) / 3f;
             Rect selectAllRect = new Rect(inner.x, y, buttonWidth, 24f);
             if (Widgets.ButtonText(selectAllRect, "모두 선택"))
@@ -2111,78 +2335,6 @@ namespace Lilly.EquipmentDefPresetCreator.UI
             Rect sourceRect = new Rect(inner.x, y, inner.width, Mathf.Max(120f, inner.yMax - y));
             DrawSourceList(sourceRect, preset);
             SaveSelectionForPreset(preset);
-        }
-
-        private void SaveCurrentSelectionList(EquipmentDefPreset preset)
-        {
-            string name = (selectionListName ?? string.Empty).Trim();
-            if (name.Length == 0)
-            {
-                Messages.Message("장비 목록 이름을 입력하세요.", MessageTypeDefOf.RejectInput, false);
-                return;
-            }
-
-            List<string> compatible = FilterSelectionForPreset(selectedSourceNames, preset);
-            EquipmentSelectionListPreset saved = settings.SelectionListPresets.FirstOrDefault(item =>
-                string.Equals(item.Name, name, StringComparison.OrdinalIgnoreCase));
-            if (saved == null)
-            {
-                saved = new EquipmentSelectionListPreset();
-                settings.SelectionListPresets.Add(saved);
-            }
-            saved.Name = name;
-            saved.SourceDefNames = compatible;
-            mod.WriteSettings();
-            Messages.Message("장비 선택 목록을 저장했습니다: " + name, MessageTypeDefOf.TaskCompletion, false);
-        }
-
-        private void OpenSelectionListMenu(EquipmentDefPreset preset)
-        {
-            List<EquipmentSelectionListPreset> lists = settings.SelectionListPresets
-                .OrderBy(item => item.Name, StringComparer.OrdinalIgnoreCase).ToList();
-            if (lists.Count == 0)
-            {
-                Messages.Message("저장된 장비 선택 목록이 없습니다.", MessageTypeDefOf.RejectInput, false);
-                return;
-            }
-
-            var options = lists.Select(item => new FloatMenuOption(item.Name + " (" + item.SourceDefNames.Count + "개)", () =>
-            {
-                List<string> compatible = FilterSelectionForPreset(item.SourceDefNames, preset);
-                selectedSourceNames.Clear();
-                foreach (string name in compatible) selectedSourceNames.Add(name);
-                SaveSelectionForPreset(preset);
-                selectionListName = item.Name;
-                mod.WriteSettings();
-                Messages.Message("장비 목록을 불러왔습니다: " + item.Name + " (" + compatible.Count + "개)",
-                    MessageTypeDefOf.TaskCompletion, false);
-            })).ToList();
-            Find.WindowStack.Add(new FloatMenu(options, "장비 선택 목록"));
-        }
-
-        private void OpenCopySelectionTargetMenu(EquipmentDefPreset sourcePreset)
-        {
-            List<EquipmentDefPreset> targets = settings.Presets
-                .Where(item => item != null && item.Id != sourcePreset.Id)
-                .OrderBy(item => settings.GetCategory(item.CategoryId)?.Name, StringComparer.OrdinalIgnoreCase)
-                .ThenBy(item => item.Name, StringComparer.OrdinalIgnoreCase).ToList();
-            if (targets.Count == 0)
-            {
-                Messages.Message("복사할 대상 프리셋이 없습니다.", MessageTypeDefOf.RejectInput, false);
-                return;
-            }
-
-            var options = targets.Select(target => new FloatMenuOption(
-                (settings.GetCategory(target.CategoryId)?.Name ?? "분류 없음") + " / " + target.Name,
-                () =>
-                {
-                    List<string> compatible = FilterSelectionForPreset(selectedSourceNames, target);
-                    target.SelectedSourceDefNames = compatible;
-                    mod.WriteSettings();
-                    Messages.Message("선택 장비 " + compatible.Count + "개를 프리셋에 복사했습니다: " + target.Name,
-                        MessageTypeDefOf.TaskCompletion, false);
-                })).ToList();
-            Find.WindowStack.Add(new FloatMenu(options, "장비 목록을 복사할 프리셋"));
         }
 
         private List<ThingDef> GetVisibleSources(EquipmentDefPreset preset)
@@ -2658,9 +2810,7 @@ namespace Lilly.EquipmentDefPresetCreator.UI
             selectedCategoryId = replacement.Id;
             categoryRenameBuffer = replacement.Name;
             selectedPresetId = settings.Presets.FirstOrDefault(x => x.CategoryId == selectedCategoryId)?.Id;
-            if (selectedPresetForCloneId != null
-                && settings.GetPreset(selectedPresetForCloneId) == null)
-                selectedPresetForCloneId = selectedPresetId;
+            LoadSelectionForPreset(settings.GetPreset(selectedPresetId));
             mod.WriteSettings();
         }
 
@@ -2678,11 +2828,11 @@ namespace Lilly.EquipmentDefPresetCreator.UI
 
             var preset = new EquipmentDefPreset(selectedCategoryId,
                 "새 프리셋 " + (settings.Presets.Count + 1), target);
+            SaveSelectionForPreset(settings.GetPreset(selectedPresetId));
             settings.Presets.Add(preset);
             selectedPresetId = preset.Id;
-            SaveSelectionForPreset(settings.GetPreset(selectedPresetForCloneId));
-            selectedPresetForCloneId = preset.Id;
             LoadSelectionForPreset(preset);
+            RestoreSourceScrollForCategory(preset.CategoryId);
             mod.WriteSettings();
         }
 
@@ -2692,13 +2842,12 @@ namespace Lilly.EquipmentDefPresetCreator.UI
             if (source == null)
                 return;
 
+            SaveSelectionForPreset(source);
             EquipmentDefPreset copy = ClonePreset(source);
             copy.Id = Guid.NewGuid().ToString("N");
             copy.Name = source.Name + " Copy";
             settings.Presets.Add(copy);
             selectedPresetId = copy.Id;
-            SaveSelectionForPreset(settings.GetPreset(selectedPresetForCloneId));
-            selectedPresetForCloneId = copy.Id;
             statNumericBuffers.Clear();
             LoadSelectionForPreset(copy);
             mod.WriteSettings();
@@ -2778,9 +2927,8 @@ namespace Lilly.EquipmentDefPresetCreator.UI
             settings.Presets.Remove(preset);
             settings.CloneBindings.RemoveAll(x => x.PresetId == preset.Id);
             selectedPresetId = settings.Presets.FirstOrDefault(x => x.CategoryId == selectedCategoryId)?.Id;
-            selectedPresetForCloneId = selectedPresetId;
             statNumericBuffers.Clear();
-            LoadSelectionForPreset(settings.GetPreset(selectedPresetForCloneId));
+            LoadSelectionForPreset(settings.GetPreset(selectedPresetId));
             mod.WriteSettings();
         }
 

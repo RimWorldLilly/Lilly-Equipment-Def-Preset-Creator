@@ -355,6 +355,32 @@ namespace Lilly.EquipmentDefPresetCreator.Settings
         }
     }
 
+    public sealed class EquipmentPresetTabPreset : IExposable
+    {
+        public string Id;
+        public string TabType;
+        public string Name = "새 탭 설정";
+        public EquipmentDefPreset Snapshot;
+
+        public EquipmentPresetTabPreset() { Id = Guid.NewGuid().ToString("N"); }
+
+        public void EnsureDefaults()
+        {
+            if (string.IsNullOrWhiteSpace(Id)) Id = Guid.NewGuid().ToString("N");
+            if (string.IsNullOrWhiteSpace(TabType)) TabType = string.Empty;
+            if (string.IsNullOrWhiteSpace(Name)) Name = "새 탭 설정";
+            Snapshot?.EnsureDefaults();
+        }
+
+        public void ExposeData()
+        {
+            Scribe_Values.Look(ref Id, "id");
+            Scribe_Values.Look(ref TabType, "tabType");
+            Scribe_Values.Look(ref Name, "name", "새 탭 설정");
+            Scribe_Deep.Look(ref Snapshot, "snapshot");
+            if (Scribe.mode == LoadSaveMode.PostLoadInit) EnsureDefaults();
+        }
+    }
     public sealed class EquipmentCloneBinding : IExposable
     {
         public string PresetId;

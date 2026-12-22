@@ -25,7 +25,7 @@ One source equipment Def can be linked to multiple presets. Use different DefNam
 - Presets are saved independently.
 - Duplicate a preset to create a variant.
 - Each preset targets Apparel, Weapon, or All Equipment.
-- The mod settings main screen has separate `Preset Manager` and `Clone Work` entry buttons. Each opens its workspace directly; there is no tab switcher inside the full-screen workspace.
+- Mod Settings has one `Open Preset Editor` entry button. Source equipment selection is the `복제 대상 의류` tab of the active preset, without a separate clone-work window or second preset picker.
 - Source equipment is grouped into collapsible source-mod sections and shown as 64×64 icon tiles. Search matches the label, DefName, source mod name, and PackageId.
 - Each source-mod header has `Select All` and `Deselect` buttons for the equipment visible in that mod's current search results. The buttons remain available while the group is collapsed and do not affect other mods.
 - A dedicated filter pane sits at the far right of the source equipment list. Checkboxes filter by covered body parts (BodyPartGroupDefs), Apparel Tags (including tags such as Royalty), Trade Tags, and Apparel Layers. The filter pane's Select All / Deselect All buttons act on the current filter search results. Values within one filter group use OR logic; different groups are combined with AND logic.
@@ -33,7 +33,7 @@ One source equipment Def can be linked to multiple presets. Use different DefNam
 - The target-type radio buttons appear before the preset name field.
 - The preset editor places 'Delete Preset' in the upper-right header, immediately to the left of 'Save'. The delete button is not duplicated at the bottom of the editor.
 - Type-specific settings apply only to compatible source Defs.
-- The preset editor is split into top tabs: `General / Stats / ThingCategory / Trade Tags / Crafting / Apparel / Weapon`. ThingCategory settings and Trade Tags settings have separate tabs. The selected tab uses a brighter blue background, a stronger outline, and larger text; inactive tabs have separate dark button surfaces, while hover has its own highlight. The Weapon tab is hidden for Apparel-only presets, and the Apparel tab is hidden for Weapon-only presets. Each tab keeps its own scroll position.
+- The preset editor is split into top tabs: `General / Stats / ThingCategory / Trade Tags / Crafting Materials / Crafting Options / Apparel / Weapon / 복제 대상 의류`. ThingCategory and Trade Tags have separate tabs; Crafting is split into Crafting Materials and Crafting Options, and source equipment selection is a tab on the active preset. The selected tab uses a brighter blue background, a stronger outline, and larger text; inactive tabs have separate dark button surfaces, while hover has its own highlight. The Weapon tab is hidden for Apparel-only presets, and the Apparel tab is hidden for Weapon-only presets. Each tab keeps its own scroll position and has tab-specific Copy / Paste / Save / Load controls. Named templates are separated by tab type. Preset Save and Delete actions are in a dedicated footer away from the tab strip.
 - The left `Categories` and `Preset List` panels have equal widths, while their combined width remains unchanged.
 
 ## Common settings
@@ -63,7 +63,7 @@ When replacement is disabled, the source list is inherited. When enabled, only c
 All crafting-related values are stored **per equipment preset**, not in global mod options. Duplicating a preset copies these settings too.
 
 - **ThingCategoryDef**: each preset has three radio-button modes: keep the source categories, replace them with the checked ThingCategoryDef list, or assign the generated equipment to the dedicated `Lilly_EquipmentPresetCategory` category.
-- **Crafting costs**: inherit the source costList or specify multiple materials with an independent quantity for each. An explicitly overridden empty list means zero material cost.
+- **Crafting costs**: inherit the source costList or specify multiple materials with an independent quantity for each. Candidate materials use the game's ThingCategoryDef parent/child hierarchy, with collapsible category and source-mod groups. An explicitly overridden empty list means zero material cost.
 - **Work amount**: inherit the source recipeMaker.workAmount or set a positive integer. This only applies when the source has a recipeMaker.
 - **Stuff count**: inherit costStuffCount or set a non-negative integer. If difficulty-specific costs exist, the same count is applied there too.
 - **Stuff categories**: inherit stuffCategories or replace them with selected StuffCategoryDefs. An explicitly overridden empty list disallows Stuff ingredients.

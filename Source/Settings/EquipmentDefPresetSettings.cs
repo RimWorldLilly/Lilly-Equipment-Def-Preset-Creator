@@ -13,6 +13,7 @@ namespace Lilly.EquipmentDefPresetCreator.Settings
         public List<EquipmentSelectionListPreset> SelectionListPresets = new List<EquipmentSelectionListPreset>();
         public List<EquipmentCommonStatPreset> CommonStatPresets = new List<EquipmentCommonStatPreset>();
         public List<EquipmentOptionListPreset> OptionListPresets = new List<EquipmentOptionListPreset>();
+        public List<EquipmentPresetTabPreset> PresetTabPresets = new List<EquipmentPresetTabPreset>();
 
         public override void ExposeData()
         {
@@ -23,6 +24,7 @@ namespace Lilly.EquipmentDefPresetCreator.Settings
             Scribe_Collections.Look(ref SelectionListPresets, "selectionListPresets", LookMode.Deep);
             Scribe_Collections.Look(ref CommonStatPresets, "commonStatPresets", LookMode.Deep);
             Scribe_Collections.Look(ref OptionListPresets, "optionListPresets", LookMode.Deep);
+            Scribe_Collections.Look(ref PresetTabPresets, "presetTabPresets", LookMode.Deep);
             if (Scribe.mode == LoadSaveMode.PostLoadInit)
                 EnsureDefaults();
         }
@@ -42,6 +44,10 @@ namespace Lilly.EquipmentDefPresetCreator.Settings
             OptionListPresets.RemoveAll(item => item == null);
             foreach (EquipmentOptionListPreset item in OptionListPresets) item.EnsureDefaults();
             OptionListPresets.RemoveAll(item => string.IsNullOrWhiteSpace(item.ListType));
+            PresetTabPresets ??= new List<EquipmentPresetTabPreset>();
+            PresetTabPresets.RemoveAll(item => item == null || item.Snapshot == null
+                || string.IsNullOrWhiteSpace(item.TabType));
+            foreach (EquipmentPresetTabPreset item in PresetTabPresets) item.EnsureDefaults();
 
             Categories.RemoveAll(x => x == null);
             Presets.RemoveAll(x => x == null);
