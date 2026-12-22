@@ -1,3 +1,6 @@
+v1.13.64
+- [빌드] GitHub Actions에서 컴파일한 DLL을 Assemblies 폴더에 커밋
+
 v1.13.0
 - [수정] 늦게 생성되는 RecipeDef에 고유 shortHash와 인덱스를 부여하고 해시 조회 목록 갱신
 - [수정] 복제 장비의 recipeMaker 작업대 연결을 생성 레시피에 다시 반영하고 작업대 레시피 캐시 초기화
