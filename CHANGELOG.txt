@@ -1,3 +1,7 @@
+v1.10.35
+- [UI] 프리셋 편집기의 ThingCategory와 Trade Tags 설정을 각각 독립 상단 탭으로 분리
+- [개선] 두 탭의 스크롤 위치를 다른 편집 탭과 독립적으로 기억
+
 v1.10.34
 - [빌드] GitHub Actions에서 컴파일한 DLL을 Assemblies 폴더에 커밋
 

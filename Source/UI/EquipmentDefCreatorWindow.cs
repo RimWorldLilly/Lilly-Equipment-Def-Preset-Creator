@@ -13,7 +13,7 @@ namespace Lilly.EquipmentDefPresetCreator.UI
     public sealed class EquipmentDefCreatorWindow : Window
     {
         private enum MainTab { Presets, CloneWork }
-        private enum PresetEditorTab { General, Stats, Common, Crafting, Apparel, Weapon }
+        private enum PresetEditorTab { General, Stats, ThingCategory, TradeTags, Crafting, Apparel, Weapon }
 
         private const float SourceTileSize = 64f;
         private const float SourceTileGap = 3f;
@@ -399,8 +399,11 @@ namespace Lilly.EquipmentDefPresetCreator.UI
                 case PresetEditorTab.Stats:
                     DrawStatSettingsTable(preset, width, ref y);
                     break;
-                case PresetEditorTab.Common:
-                    DrawPresetCommonSettings(preset, width, ref y);
+                case PresetEditorTab.ThingCategory:
+                    DrawThingCategorySettings(preset, width, ref y);
+                    break;
+                case PresetEditorTab.TradeTags:
+                    DrawPresetTradeTagSettings(preset, width, ref y);
                     break;
                 case PresetEditorTab.Crafting:
                     DrawCraftingSettings(preset, width, ref y);
@@ -424,7 +427,8 @@ namespace Lilly.EquipmentDefPresetCreator.UI
             {
                 PresetEditorTab.General,
                 PresetEditorTab.Stats,
-                PresetEditorTab.Common,
+                PresetEditorTab.ThingCategory,
+                PresetEditorTab.TradeTags,
                 PresetEditorTab.Crafting
             };
 
@@ -442,7 +446,8 @@ namespace Lilly.EquipmentDefPresetCreator.UI
             {
                 case PresetEditorTab.General: return "기본";
                 case PresetEditorTab.Stats: return "스탯";
-                case PresetEditorTab.Common: return "공통";
+                case PresetEditorTab.ThingCategory: return "ThingCategory";
+                case PresetEditorTab.TradeTags: return "거래 태그";
                 case PresetEditorTab.Crafting: return "제작";
                 case PresetEditorTab.Apparel: return "의류";
                 case PresetEditorTab.Weapon: return "무기";
@@ -483,10 +488,9 @@ namespace Lilly.EquipmentDefPresetCreator.UI
                     "같은 아이템을 인벤토리나 저장 공간의 한 스택에 모을 수 있는 최대 개수입니다. 예를 들어 75이면 한 스택에 최대 75개까지 쌓입니다. 최소값은 1입니다.");
         }
 
-        private void DrawPresetCommonSettings(EquipmentDefPreset preset, float width, ref float y)
+        private void DrawPresetTradeTagSettings(EquipmentDefPreset preset, float width, ref float y)
         {
-            DrawThingCategorySettings(preset, width, ref y);
-
+            Section("Trade Tags", width, ref y);
             Rect tradeTagsCheck = new Rect(0f, y, width, 24f);
             DrawCheckboxWithLabel(tradeTagsCheck,
                 "Trade Tags를 아래 목록으로 교체", ref preset.ReplaceTradeTags);
