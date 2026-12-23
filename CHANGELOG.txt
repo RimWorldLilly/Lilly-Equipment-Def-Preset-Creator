@@ -1,3 +1,6 @@
+v1.13.87
+- [빌드] GitHub Actions에서 컴파일한 DLL을 Assemblies 폴더에 커밋
+
 v1.13.0
 - [추가] 모드 옵션 메인창에 실시간 Def 적용 버튼 추가
 - [추가] 이미 등록된 복제 ThingDef와 RecipeDef를 같은 객체·식별자로 유지하면서 현재 프리셋 설정으로 갱신
