@@ -1,3 +1,6 @@
+v1.15.115
+- [빌드] GitHub Actions에서 컴파일한 DLL을 Assemblies 폴더에 커밋
+
 v1.15.114
 - [추가] 메인 프리셋 창 헤더에서 비교할 장비 Def를 선택하고 선택된 Def 이름을 표시
 - [추가] 공통 스탯 표의 Base / Factor / Offset 옆에 비교 Def의 원본값을 읽기 전용으로 표시
