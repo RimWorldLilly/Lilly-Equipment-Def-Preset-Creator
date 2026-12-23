@@ -5,6 +5,9 @@
 - 가용 편집기 너비에서 한 줄 탭 너비가 96px 미만이면 상단 탭을 두 줄로 나누고, 넓은 화면에서는 한 줄을 유지한다. 탭 선택 시 글자 크기를 변경하지 않는다.
 - 원본 장비 필터는 의류 전용 속성 필터다. `ThingDef.apparel == null`인 무기 등 비의류 항목은 필터 선택 상태와 무관하게 목록에 남겨야 한다.
 - Stats 탭의 공통 스탯 Copy/Paste/Save/Load는 탭 상단 도구막대 하나로 제공한다. 공통 스탯 안에 별도 중복 도구 행을 만들지 않는다.
+- StatDef 표의 Base / Factor / Offset 각 열에는 `원본 유지 / 값 지정 / 원본 제거` 라디오 버튼을 가로로 배치한다. `값 지정`에서만 숫자 입력란을 표시한다. 행 끝 `X`는 해당 StatDef의 세 열 설정을 초기화하며, 개별 원본 제거와 혼동하지 않도록 한다.
+- 기존 전체 원본 스탯 제거 옵션은 유지한다. 전체 제거가 켜지면 원본 Base / Factor / Offset을 제거한 뒤 `값 지정` 모드의 항목만 다시 적용한다. 전체 제거가 꺼져 있으면 세 열의 라디오 모드를 독립적으로 처리한다.
+- 새 모드 값은 프리셋, 공통 스탯 템플릿, Stats 탭 템플릿 및 임시 복사 데이터에 모두 포함한다. 기존 저장 데이터의 `Enabled=true` StatDef 항목은 `SetValue`로 자동 변환하고, 그 외 항목은 기본 `KeepOriginal`으로 읽는다.
 - 복제 대상 탭의 UI 명칭은 유형에 관계없이 `복제 대상`으로 통일한다.
 - 프리셋 삭제는 대상 이름과 복제 대상 선택까지 함께 삭제됨을 알리는 확인 대화상자를 거친다.
 - 프리셋 관리 화면의 검색 입력란 왼쪽에는 `검색 :` 라벨을 둔다.
@@ -24,7 +27,9 @@
 - `LoadSelectionForPreset`와 Clone Targets 템플릿 적용은 현재 DefDatabase에 없는 `SelectedSourceDefNames`를 필터링하거나 덮어쓰지 않는다. 선택 상태 컬렉션은 미등록 DefName도 문자열로 보존하며, 현재 확인 불가 항목은 UI에서 개수와 명시적 제거 동작을 제공한다.
 - 사용자가 `보존 대상 제거`를 확인한 경우에만 현재 설치되지 않았거나 프리셋 유형과 맞지 않는 선택 이름을 삭제한다. 검색 선택 해제는 현재 보이는 결과에만 적용하고 숨겨진 보존 이름을 건드리지 않는다.
 - StatDef, BodyPartGroupDef, ApparelLayerDef, ThingCategoryDef, StuffCategoryDef, 제작 재료 ThingDef, 작업대 ThingDef가 누락되어도 예외가 발생하지 않도록 `GetNamedSilentFail`로 확인한다. 적용할 수 없는 참조는 로그를 남기고 건너뛰며 설정 문자열을 삭제하지 않는다.
-- 스탯 누락이 있는 동안 `ClearOriginalStats`를 무조건 실행하지 않는다. 누락된 스탯을 다시 적용할 수 있을 때까지 원본 스탯을 유지한다.
+- 스탯 누락이 있는 동안 `ClearOriginalStats`를 무조건 실행하지 않는다. 누락된 스탯을 다시 적용할 수 있을 때까지 원본 Base / Offset을 유지한다. 유효한 개별 `RemoveOriginal` 및 `SetValue` 작업은 해당 StatDef에 한해 계속 적용한다.
+- `EquipmentStatOverride.Mode`는 각 Base / Factor / Offset 항목의 `KeepOriginal / SetValue / RemoveOriginal`를 저장한다. 기존 `Enabled` 값은 저장 호환을 위해 유지하며, PostLoadInit에서 이전 `Enabled=true` 항목을 `SetValue`로 바꾼다. 생성기·카운터·UI는 `Enabled`가 아니라 `Mode`를 기준으로 동작한다.
+- Factor의 `KeepOriginal`은 원본 장비에 이미 있는 `EquipmentStatFactorsExtension` 값을 보존한다. 개별 제거는 해당 StatDef만 삭제하고, 값 지정은 같은 StatDef의 기존 Factor를 교체한다. 전체 제거 옵션이 켜진 경우 기존 Factor도 초기화한 뒤 지정한 Factor만 다시 추가한다.
 - 교체 모드의 ThingCategory/BodyPartGroup/작업대 항목이 모두 누락된 경우 원본 목록을 유지해 빈 목록으로 인한 잘못된 Def·레시피를 만들지 않는다. 의도적으로 저장된 빈 선택 목록은 기존 동작을 유지한다.
 - 원본 장비 모드가 빠져 있으면 해당 원본에서 복제 Def를 새로 만들 수 없다. 세이브 내 기존 생성 장비의 Def 참조까지 보호하는 문제와 프리셋 설정 보존 문제를 혼동하지 말고, 세이브 안전성 한계를 문서에 명시한다.
 

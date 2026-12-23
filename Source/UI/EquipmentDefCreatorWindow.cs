@@ -1450,17 +1450,17 @@ namespace Lilly.EquipmentDefPresetCreator.UI
 
             Rect clearOriginalStatsRect = new Rect(0f, y, width, 24f);
             DrawCheckboxWithLabel(clearOriginalStatsRect,
-                "원본의 모든 스탯 제거 후 체크한 항목만 추가", ref preset.ClearOriginalStats);
+                "원본의 모든 스탯 제거 후 지정한 항목만 적용", ref preset.ClearOriginalStats);
             TooltipHandler.TipRegion(clearOriginalStatsRect,
-                "켜면 복제 시 원본 ThingDef의 statBases와 equippedStatOffsets를 먼저 비웁니다. "
-                + "그 다음 이 표에서 체크한 Base / Factor / Offset만 생성 장비에 적용합니다. "
-                + "끄면 원본의 기본 스탯과 착용 보정값을 유지하면서 체크한 항목만 덮어씁니다.");
+                "켜면 원본의 Base / Factor / Offset을 전체 제거한 뒤 각 항목에서 '값 지정'한 스탯만 적용합니다. "
+                + "끄면 각 항목의 '원본 유지 / 값 지정 / 원본 제거' 모드를 개별로 따릅니다. "
+                + "참조 중인 StatDef가 누락된 경우 안전을 위해 Base / Offset 전체 초기화는 보류됩니다.");
             y += 27f;
 
             const float gap = 3f;
-            float unit = Mathf.Max(1f, (width - gap * 3f) / 6f);
+            float unit = Mathf.Max(1f, (width - gap * 3f) / 9f);
             float nameWidth = unit * 3f;
-            float valueWidth = unit;
+            float valueWidth = unit * 2f;
             Rect baseHeader = new Rect(0f, y, valueWidth, 25f);
             Rect factorHeader = new Rect(valueWidth + gap, y, valueWidth, 25f);
             Rect offsetHeader = new Rect((valueWidth + gap) * 2f, y, valueWidth, 25f);
@@ -1469,9 +1469,9 @@ namespace Lilly.EquipmentDefPresetCreator.UI
             Widgets.Label(factorHeader, "Factor");
             Widgets.Label(offsetHeader, "Offset");
             Widgets.Label(nameHeader, "Stat 항목명");
-            TooltipHandler.TipRegion(baseHeader, "체크한 기본 StatDef 값을 ThingDef.statBases에 적용합니다.");
-            TooltipHandler.TipRegion(factorHeader, "체크한 StatDef의 곱셈 배율을 Stat Factor 확장 설정으로 저장합니다.");
-            TooltipHandler.TipRegion(offsetHeader, "체크한 착용 시 보정값을 ThingDef.equippedStatOffsets에 적용합니다.");
+            TooltipHandler.TipRegion(baseHeader, "각 StatDef의 원본 유지 / 입력값 지정 / 원본 제거 모드를 가로 라디오 버튼으로 선택합니다.");
+            TooltipHandler.TipRegion(factorHeader, "각 StatDef의 Factor 원본 유지 / 입력값 지정 / 원본 제거 모드를 선택합니다.");
+            TooltipHandler.TipRegion(offsetHeader, "각 StatDef의 Offset 원본 유지 / 입력값 지정 / 원본 제거 모드를 선택합니다.");
             TooltipHandler.TipRegion(nameHeader, "마우스를 올리면 StatDefName과 설명을 확인할 수 있습니다.");
             y += 25f;
 
@@ -1642,9 +1642,9 @@ namespace Lilly.EquipmentDefPresetCreator.UI
                     groups.Add(key, group);
                 }
                 group.StatDefNames.Add(name);
-                if (FindStatEntry(preset.StatBases, name)?.Enabled == true) group.BaseEnabled++;
-                if (FindStatEntry(preset.StatFactors, name)?.Enabled == true) group.FactorEnabled++;
-                if (FindStatEntry(preset.StatOffsets, name)?.Enabled == true) group.OffsetEnabled++;
+                if (FindStatEntry(preset.StatBases, name)?.Mode == EquipmentStatMode.SetValue) group.BaseEnabled++;
+                if (FindStatEntry(preset.StatFactors, name)?.Mode == EquipmentStatMode.SetValue) group.FactorEnabled++;
+                if (FindStatEntry(preset.StatOffsets, name)?.Mode == EquipmentStatMode.SetValue) group.OffsetEnabled++;
             }
 
             foreach (PresetStatCategory group in groups.Values)
@@ -1721,7 +1721,8 @@ namespace Lilly.EquipmentDefPresetCreator.UI
 
         private static int CountEnabledEntries(List<EquipmentStatOverride> entries)
         {
-            return (entries ?? new List<EquipmentStatOverride>()).Count(entry => entry != null && entry.Enabled);
+            return (entries ?? new List<EquipmentStatOverride>())
+                .Count(entry => entry != null && entry.Mode == EquipmentStatMode.SetValue);
         }
 
         private static EquipmentStatOverride FindStatEntry(List<EquipmentStatOverride> entries, string name)
@@ -1735,19 +1736,20 @@ namespace Lilly.EquipmentDefPresetCreator.UI
             float valueWidth, float gap, ref float y)
         {
             float rowY = y;
-            Rect wholeRow = new Rect(0f, rowY, width, 32f);
+            const float rowHeight = 50f;
+            Rect wholeRow = new Rect(0f, rowY, width, rowHeight);
             float x = 0f;
-            DrawPresetStatCell(wholeRow, new Rect(x, rowY, valueWidth, 32f), preset.StatBases, name, "Base", 0f, "Base");
+            DrawPresetStatCell(wholeRow, new Rect(x, rowY, valueWidth, rowHeight), preset.StatBases, name, "Base", 0f, "Base");
             x += valueWidth + gap;
-            DrawPresetStatCell(wholeRow, new Rect(x, rowY, valueWidth, 32f), preset.StatFactors, name, "Factor", 1f, "Factor");
+            DrawPresetStatCell(wholeRow, new Rect(x, rowY, valueWidth, rowHeight), preset.StatFactors, name, "Factor", 1f, "Factor");
             x += valueWidth + gap;
-            DrawPresetStatCell(wholeRow, new Rect(x, rowY, valueWidth, 32f), preset.StatOffsets, name, "Offset", 0f, "Offset");
+            DrawPresetStatCell(wholeRow, new Rect(x, rowY, valueWidth, rowHeight), preset.StatOffsets, name, "Offset", 0f, "Offset");
 
             StatDef stat = DefDatabase<StatDef>.GetNamedSilentFail(name);
             string label = stat?.LabelCap.ToString() ?? name;
             const float removeButtonWidth = 28f;
             Rect labelRect = new Rect(x + valueWidth + gap, rowY,
-                Mathf.Max(24f, nameWidth - removeButtonWidth - 3f), 32f);
+                Mathf.Max(24f, nameWidth - removeButtonWidth - 3f), rowHeight);
             GameFont oldFont = Text.Font;
             TextAnchor oldAnchor = Text.Anchor;
             bool oldWrap = Text.WordWrap;
@@ -1761,7 +1763,7 @@ namespace Lilly.EquipmentDefPresetCreator.UI
             TooltipHandler.TipRegion(labelRect,
                 "표시 이름: " + label + "\nStatDefName: " + name + "\n\n" + (stat?.description ?? ""));
 
-            Rect removeRect = new Rect(labelRect.xMax + 2f, rowY + 5f, removeButtonWidth, 22f);
+            Rect removeRect = new Rect(labelRect.xMax + 2f, rowY + 14f, removeButtonWidth, 22f);
             if (Widgets.ButtonText(removeRect, "X"))
             {
                 RemoveStatEntry(preset.StatBases, name);
@@ -1771,12 +1773,12 @@ namespace Lilly.EquipmentDefPresetCreator.UI
                 statNumericBuffers.Remove("Factor:" + name);
                 statNumericBuffers.Remove("Offset:" + name);
                 mod.WriteSettings();
-                Messages.Message(label + " [" + name + "] 스탯 설정을 제거했습니다.",
+                Messages.Message(label + " [" + name + "] 스탯 설정을 초기화했습니다.",
                     MessageTypeDefOf.PositiveEvent, false);
             }
             TooltipHandler.TipRegion(removeRect,
-                "이 StatDef의 Base / Factor / Offset 설정을 모두 제거합니다. StatDef 자체를 게임에서 삭제하지는 않습니다.");
-            y += 34f;
+                "이 StatDef의 Base / Factor / Offset 모드와 입력값을 모두 초기화합니다. StatDef 자체를 게임에서 삭제하지는 않습니다.");
+            y += rowHeight + 2f;
         }
 
         private void DrawPresetStatCell(
@@ -1784,39 +1786,83 @@ namespace Lilly.EquipmentDefPresetCreator.UI
             string name, string key, float defaultValue, string title)
         {
             EquipmentStatOverride entry = FindStatEntry(entries, name);
-            bool enabled = entry?.Enabled ?? false;
-            Rect checkboxRect = new Rect(cell.x + 1f, cell.y + 6f, 20f, 20f);
-            Widgets.Checkbox(new Vector2(checkboxRect.x, checkboxRect.y), ref enabled, 20f);
-            if (entry == null && enabled)
+            EquipmentStatMode mode = entry?.Mode ?? EquipmentStatMode.KeepOriginal;
+            EquipmentStatMode[] modes =
             {
-                entry = new EquipmentStatOverride(name, defaultValue) { Enabled = true };
-                entries.Add(entry);
-            }
-            else if (entry != null) entry.Enabled = enabled;
-
-            string bufferKey = key + ":" + name;
-            if (!statNumericBuffers.TryGetValue(bufferKey, out string buffer))
-                buffer = (entry?.Value ?? defaultValue).ToString("0.###", CultureInfo.InvariantCulture);
-
-            Rect valueRect = new Rect(cell.x + 24f, cell.y + 4f, Mathf.Max(25f, cell.width - 26f), 24f);
-            GUI.SetNextControlName("LillyEquipmentDefPresetCreator_" + key + "_" + name);
-            string changed = Widgets.TextField(valueRect, buffer);
-            statNumericBuffers[bufferKey] = changed;
-
-            if (float.TryParse(changed, NumberStyles.Float, CultureInfo.InvariantCulture, out float parsed)
-                && !float.IsNaN(parsed) && !float.IsInfinity(parsed))
+                EquipmentStatMode.KeepOriginal,
+                EquipmentStatMode.SetValue,
+                EquipmentStatMode.RemoveOriginal
+            };
+            string[] labels = { "유지", "지정", "제거" };
+            string[] descriptions =
             {
-                if (entry == null && (enabled || Math.Abs(parsed - defaultValue) > 0.000001f))
+                "원본 장비의 이 StatDef 값을 그대로 유지합니다.",
+                "입력한 값으로 원본 값을 교체하거나, 원본 값이 없으면 새로 추가합니다.",
+                "원본 장비에서 이 StatDef 값만 제거합니다."
+            };
+
+            float optionWidth = cell.width / 3f;
+            for (int i = 0; i < modes.Length; i++)
+            {
+                EquipmentStatMode optionMode = modes[i];
+                Rect optionRect = new Rect(cell.x + optionWidth * i, cell.y + 1f, optionWidth, 22f);
+                if (DrawCompactStatModeRadio(optionRect, labels[i], mode == optionMode))
                 {
-                    entry = new EquipmentStatOverride(name, parsed) { Enabled = enabled };
+                    mode = optionMode;
+                    if (entry == null && mode != EquipmentStatMode.KeepOriginal)
+                    {
+                        entry = new EquipmentStatOverride(name, defaultValue);
+                        entries.Add(entry);
+                    }
+                    if (entry != null)
+                    {
+                        entry.Mode = mode;
+                        entry.Enabled = mode == EquipmentStatMode.SetValue;
+                    }
+                }
+                TooltipHandler.TipRegion(optionRect, descriptions[i] + "\nStatDefName: " + name);
+            }
+
+            if (mode == EquipmentStatMode.SetValue)
+            {
+                if (entry == null)
+                {
+                    entry = new EquipmentStatOverride(name, defaultValue)
+                    {
+                        Mode = EquipmentStatMode.SetValue,
+                        Enabled = true
+                    };
                     entries.Add(entry);
                 }
-                else if (entry != null) entry.Value = parsed;
+
+                string bufferKey = key + ":" + name;
+                if (!statNumericBuffers.TryGetValue(bufferKey, out string buffer))
+                    buffer = entry.Value.ToString("0.###", CultureInfo.InvariantCulture);
+
+                Rect valueRect = new Rect(cell.x + 4f, cell.y + 25f, Mathf.Max(25f, cell.width - 8f), 22f);
+                GUI.SetNextControlName("LillyEquipmentDefPresetCreator_" + key + "_" + name);
+                string changed = Widgets.TextField(valueRect, buffer);
+                statNumericBuffers[bufferKey] = changed;
+
+                if (float.TryParse(changed, NumberStyles.Float, CultureInfo.InvariantCulture, out float parsed)
+                    && !float.IsNaN(parsed) && !float.IsInfinity(parsed))
+                    entry.Value = parsed;
+            }
+            else
+            {
+                Rect stateRect = new Rect(cell.x + 3f, cell.y + 25f, cell.width - 6f, 22f);
+                GameFont oldFont = Text.Font;
+                TextAnchor oldAnchor = Text.Anchor;
+                Text.Font = GameFont.Tiny;
+                Text.Anchor = TextAnchor.MiddleCenter;
+                Widgets.Label(stateRect, mode == EquipmentStatMode.RemoveOriginal ? "원본에서 제거" : "원본 값 유지");
+                Text.Anchor = oldAnchor;
+                Text.Font = oldFont;
             }
 
             TooltipHandler.TipRegion(wholeRow,
                 title + "\nStatDefName: " + name
-                + "\n체크와 숫자는 같은 행의 다른 Base / Factor / Offset 설정과 독립적으로 저장됩니다.");
+                + "\n가로 라디오 버튼으로 원본 유지 / 입력값 지정 / 원본 제거를 선택합니다.");
         }
 
         private void ResetPresetStatCategory(EquipmentDefPreset preset, PresetStatCategory group)
@@ -1882,6 +1928,27 @@ namespace Lilly.EquipmentDefPresetCreator.UI
             Widgets.Label(labelRect, label);
             if (Widgets.ButtonInvisible(labelRect))
                 clicked = true;
+            return clicked;
+        }
+
+        private static bool DrawCompactStatModeRadio(Rect rect, string label, bool chosen)
+        {
+            const float radioSize = 24f;
+            Rect radioRect = new Rect(rect.x + 1f, rect.y + (rect.height - radioSize) * 0.5f,
+                radioSize, radioSize);
+            bool clicked = Widgets.RadioButton(new Vector2(radioRect.x, radioRect.y), chosen);
+
+            Rect labelRect = new Rect(rect.x + 25f, rect.y,
+                Mathf.Max(0f, rect.width - 25f), rect.height);
+            GameFont oldFont = Text.Font;
+            TextAnchor oldAnchor = Text.Anchor;
+            Text.Font = GameFont.Tiny;
+            Text.Anchor = TextAnchor.MiddleLeft;
+            Widgets.Label(labelRect, label);
+            if (Widgets.ButtonInvisible(labelRect))
+                clicked = true;
+            Text.Anchor = oldAnchor;
+            Text.Font = oldFont;
             return clicked;
         }
 
@@ -3156,7 +3223,7 @@ namespace Lilly.EquipmentDefPresetCreator.UI
         {
             return (source ?? new List<EquipmentStatOverride>())
                 .Select(x => x == null ? null
-                    : new EquipmentStatOverride(x.StatDefName, x.Value) { Enabled = x.Enabled }).ToList();
+                    : new EquipmentStatOverride(x.StatDefName, x.Value) { Mode = x.Mode, Enabled = x.Enabled }).ToList();
         }
 
         private void DeletePreset(EquipmentDefPreset preset)

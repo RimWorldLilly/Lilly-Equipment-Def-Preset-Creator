@@ -649,7 +649,7 @@ namespace Lilly.EquipmentDefPresetCreator.Generation
             return (preset.StatBases ?? new List<EquipmentStatOverride>())
                 .Concat(preset.StatFactors ?? new List<EquipmentStatOverride>())
                 .Concat(preset.StatOffsets ?? new List<EquipmentStatOverride>())
-                .Where(entry => entry != null && entry.Enabled
+                .Where(entry => entry != null && entry.Mode != EquipmentStatMode.KeepOriginal
                     && !string.IsNullOrWhiteSpace(entry.StatDefName))
                 .Select(entry => entry.StatDefName)
                 .Distinct(StringComparer.Ordinal)
@@ -691,7 +691,9 @@ namespace Lilly.EquipmentDefPresetCreator.Generation
                     + clone.defName + " / " + string.Join(", ", missingStats));
             }
 
+            ApplyStatRemovals(clone.statBases, preset.StatBases, result, clone.defName);
             ApplyStatOverrides(clone.statBases, preset.StatBases, result, clone.defName);
+            ApplyStatRemovals(clone.equippedStatOffsets, preset.StatOffsets, result, clone.defName);
             ApplyStatOverrides(clone.equippedStatOffsets, preset.StatOffsets, result, clone.defName);
 
             if (clone.tradeTags == null)
@@ -702,20 +704,70 @@ namespace Lilly.EquipmentDefPresetCreator.Generation
                 AddUnique(clone.tradeTags, preset.TradeTags);
 
             var factors = new List<StatModifier>();
-            foreach (EquipmentStatOverride entry in preset.StatFactors.Where(x => x != null
-                && x.Enabled && !string.IsNullOrWhiteSpace(x.StatDefName)))
+            if (!preset.ClearOriginalStats && clone.modExtensions != null)
             {
-                StatDef stat = DefDatabase<StatDef>.GetNamedSilentFail(entry.StatDefName);
-                if (stat != null)
-                    factors.Add(new StatModifier { stat = stat, value = entry.Value });
-                else
-                    RecordMissingDefReference(result, "StatDef", entry.StatDefName, clone.defName);
+                foreach (EquipmentStatFactorsExtension originalExtension in
+                    clone.modExtensions.OfType<EquipmentStatFactorsExtension>())
+                {
+                    foreach (StatModifier originalFactor in originalExtension.statFactors ?? new List<StatModifier>())
+                    {
+                        if (originalFactor != null)
+                        {
+                            factors.Add(new StatModifier
+                            {
+                                stat = originalFactor.stat,
+                                value = originalFactor.value
+                            });
+                        }
+                    }
+                }
             }
 
             clone.modExtensions ??= new List<DefModExtension>();
             clone.modExtensions.RemoveAll(x => x is EquipmentStatFactorsExtension);
+
+            foreach (EquipmentStatOverride entry in (preset.StatFactors ?? new List<EquipmentStatOverride>())
+                .Where(x => x != null && x.Mode != EquipmentStatMode.KeepOriginal
+                    && !string.IsNullOrWhiteSpace(x.StatDefName)))
+            {
+                StatDef stat = DefDatabase<StatDef>.GetNamedSilentFail(entry.StatDefName);
+                if (stat == null)
+                {
+                    RecordMissingDefReference(result, "StatDef", entry.StatDefName, clone.defName);
+                    continue;
+                }
+
+                factors.RemoveAll(modifier => modifier != null && modifier.stat == stat);
+                if (entry.Mode == EquipmentStatMode.SetValue)
+                    factors.Add(new StatModifier { stat = stat, value = entry.Value });
+            }
+
             if (factors.Count > 0)
                 clone.modExtensions.Add(new EquipmentStatFactorsExtension { statFactors = factors });
+        }
+
+        private static void ApplyStatRemovals(
+            List<StatModifier> target,
+            List<EquipmentStatOverride> entries,
+            RuntimeApplyResult result,
+            string ownerDefName)
+        {
+            if (target == null)
+                return;
+
+            foreach (EquipmentStatOverride entry in (entries ?? new List<EquipmentStatOverride>())
+                .Where(x => x != null && x.Mode == EquipmentStatMode.RemoveOriginal
+                    && !string.IsNullOrWhiteSpace(x.StatDefName)))
+            {
+                StatDef stat = DefDatabase<StatDef>.GetNamedSilentFail(entry.StatDefName);
+                if (stat == null)
+                {
+                    RecordMissingDefReference(result, "StatDef", entry.StatDefName, ownerDefName);
+                    continue;
+                }
+
+                target.RemoveAll(modifier => modifier != null && modifier.stat == stat);
+            }
         }
 
         private static void ApplyStatOverrides(
@@ -728,7 +780,8 @@ namespace Lilly.EquipmentDefPresetCreator.Generation
                 return;
 
             foreach (EquipmentStatOverride entry in (entries ?? new List<EquipmentStatOverride>())
-                .Where(x => x != null && x.Enabled && !string.IsNullOrWhiteSpace(x.StatDefName)))
+                .Where(x => x != null && x.Mode == EquipmentStatMode.SetValue
+                    && !string.IsNullOrWhiteSpace(x.StatDefName)))
             {
                 StatDef stat = DefDatabase<StatDef>.GetNamedSilentFail(entry.StatDefName);
                 if (stat == null)

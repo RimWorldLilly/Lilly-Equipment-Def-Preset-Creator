@@ -20,6 +20,13 @@ namespace Lilly.EquipmentDefPresetCreator.Settings
         None
     }
 
+    public enum EquipmentStatMode
+    {
+        KeepOriginal,
+        SetValue,
+        RemoveOriginal
+    }
+
     public sealed class EquipmentCraftingCost : IExposable
     {
         public string ThingDefName;
@@ -58,6 +65,8 @@ namespace Lilly.EquipmentDefPresetCreator.Settings
             StatBases ??= new List<EquipmentStatOverride>();
             StatFactors ??= new List<EquipmentStatOverride>();
             StatOffsets ??= new List<EquipmentStatOverride>();
+            foreach (EquipmentStatOverride entry in StatBases.Concat(StatFactors).Concat(StatOffsets))
+                entry?.EnsureDefaults();
         }
 
         public void ExposeData()
@@ -95,6 +104,8 @@ namespace Lilly.EquipmentDefPresetCreator.Settings
     public sealed class EquipmentStatOverride : IExposable
     {
         public string StatDefName;
+        public EquipmentStatMode Mode = EquipmentStatMode.KeepOriginal;
+        // Retained for backward compatibility with saved presets created before operation modes.
         public bool Enabled;
         public float Value;
 
@@ -106,11 +117,22 @@ namespace Lilly.EquipmentDefPresetCreator.Settings
             Value = value;
         }
 
+        public void EnsureDefaults()
+        {
+            // Older versions used Enabled=true to mean "apply the entered value".
+            if (Mode == EquipmentStatMode.KeepOriginal && Enabled)
+                Mode = EquipmentStatMode.SetValue;
+            Enabled = Mode == EquipmentStatMode.SetValue;
+        }
+
         public void ExposeData()
         {
             Scribe_Values.Look(ref StatDefName, "statDefName");
+            Scribe_Values.Look(ref Mode, "mode", EquipmentStatMode.KeepOriginal);
             Scribe_Values.Look(ref Enabled, "enabled", false);
             Scribe_Values.Look(ref Value, "value", 0f);
+            if (Scribe.mode == LoadSaveMode.PostLoadInit)
+                EnsureDefaults();
         }
     }
 
@@ -199,6 +221,8 @@ namespace Lilly.EquipmentDefPresetCreator.Settings
             StatBases ??= new List<EquipmentStatOverride>();
             StatFactors ??= new List<EquipmentStatOverride>();
             StatOffsets ??= new List<EquipmentStatOverride>();
+            foreach (EquipmentStatOverride entry in StatBases.Concat(StatFactors).Concat(StatOffsets))
+                entry?.EnsureDefaults();
             SelectedSourceDefNames ??= new List<string>();
             SelectedSourceDefNames = SelectedSourceDefNames
                 .Where(value => !string.IsNullOrWhiteSpace(value))
