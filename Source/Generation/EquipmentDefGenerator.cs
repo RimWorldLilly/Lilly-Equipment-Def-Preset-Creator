@@ -64,6 +64,8 @@ namespace Lilly.EquipmentDefPresetCreator.Generation
             public int RecipeDefsCreated;
             public int RecipeDefsUpdated;
             public int RecipeDefsDisabled;
+            public int UnavailableSourceDefs;
+            public int MissingDefReferences;
         }
 
         private const BindingFlags PublicInstanceDeclaredOnly =
@@ -102,6 +104,7 @@ namespace Lilly.EquipmentDefPresetCreator.Generation
                 DefDatabase<ThingDef>.AllDefsListForReading.Select(x => x.shortHash));
             var generatedDefs = new List<ThingDef>();
             var generatedEntries = new List<GeneratedEquipmentEntry>();
+            var temporarilyUnavailableCloneNames = new HashSet<string>(StringComparer.Ordinal);
             int presetCount = settings.Presets.Count(item => item != null);
             int selectedSourceCount = settings.Presets
                 .Where(item => item != null)
@@ -124,10 +127,38 @@ namespace Lilly.EquipmentDefPresetCreator.Generation
                 {
                     ThingDef source = DefDatabase<ThingDef>.GetNamedSilentFail(sourceDefName);
 
-                    if (source == null || !IsSupportedEquipment(source, preset.Target))
+                    if (source == null)
                     {
-                        Log.Warning("[Lilly Equipment Def Preset Creator] 원본 장비가 없거나 프리셋 유형과 맞지 않습니다: "
-                            + sourceDefName + " / " + preset.Name);
+                        result.UnavailableSourceDefs++;
+                        string expectedCloneName = BuildDefName(preset, sourceDefName);
+                        temporarilyUnavailableCloneNames.Add(expectedCloneName);
+                        ThingDef existingClone = DefDatabase<ThingDef>.GetNamedSilentFail(expectedCloneName);
+                        if (existingClone != null && existingClone.generated
+                            && existingClone.modContentPack == content)
+                        {
+                            Log.Warning("[Lilly Equipment Def Preset Creator] 원본 장비 Def가 현재 없습니다. "
+                                + "기존 복제 Def와 레시피는 유지하고 이번 갱신만 건너뜁니다: "
+                                + sourceDefName + " -> " + expectedCloneName
+                                + " / 프리셋: " + preset.Name);
+                        }
+                        else
+                        {
+                            Log.Warning("[Lilly Equipment Def Preset Creator] 원본 장비 Def가 현재 없습니다. "
+                                + "복제 생성을 보류하며 저장된 대상 이름과 프리셋 설정은 유지합니다. "
+                                + "원본 모드를 다시 활성화한 뒤 실시간 Def 적용을 실행하세요: "
+                                + sourceDefName + " / 프리셋: " + preset.Name);
+                        }
+                        continue;
+                    }
+
+                    if (!IsSupportedEquipment(source, preset.Target))
+                    {
+                        result.UnavailableSourceDefs++;
+                        string expectedCloneName = BuildDefName(preset, sourceDefName);
+                        temporarilyUnavailableCloneNames.Add(expectedCloneName);
+                        Log.Warning("[Lilly Equipment Def Preset Creator] 원본 Def가 현재 프리셋 유형과 맞지 않습니다. "
+                            + "기존 복제 결과를 보존하고 이번 갱신을 건너뜁니다: "
+                            + sourceDefName + " / 프리셋: " + preset.Name);
                         continue;
                     }
 
@@ -162,12 +193,12 @@ namespace Lilly.EquipmentDefPresetCreator.Generation
                         candidate.ClearCachedData();
                         candidate.ResolveDefNameHash();
 
-                        ApplyCommonSettings(candidate, preset);
+                        ApplyCommonSettings(candidate, preset, result);
                         if (candidate.IsApparel)
-                            ApplyApparelSettings(candidate, preset);
+                            ApplyApparelSettings(candidate, preset, result);
                         if (candidate.IsWeapon)
                             ApplyWeaponSettings(candidate, preset);
-                        ApplyPresetCategoryAndCraftingSettings(candidate, preset);
+                        ApplyPresetCategoryAndCraftingSettings(candidate, preset, result);
 
                         ThingDef clone;
                         if (existing == null)
@@ -212,8 +243,10 @@ namespace Lilly.EquipmentDefPresetCreator.Generation
 
             if (generatedDefs.Count == 0 && !updateExisting)
             {
-                Log.Warning("[Lilly Equipment Def Preset Creator] 생성된 장비가 없습니다. 저장된 복제 대상 수: "
-                    + selectedSourceCount + ". 원본 Def 등록 여부, 프리셋 유형, DefName 충돌 및 초기화 로그를 확인하세요.");
+                Log.Warning("[Lilly Equipment Def Preset Creator] 현재 생성할 수 있는 장비가 없습니다. 저장된 복제 대상 수: "
+                    + selectedSourceCount + " / 현재 누락 또는 유형 불일치 원본: "
+                    + result.UnavailableSourceDefs
+                    + ". 원본 Def가 다시 등록되면 저장된 설정으로 재생성할 수 있습니다.");
                 return result;
             }
 
@@ -226,11 +259,21 @@ namespace Lilly.EquipmentDefPresetCreator.Generation
             }
             else if (updateExisting)
             {
-                Log.Message("[Lilly Equipment Def Preset Creator] 현재 선택된 복제 대상이 없습니다. "
-                    + "기존 복제 Def는 유지하고 연결된 레시피를 비활성화합니다.");
+                if (temporarilyUnavailableCloneNames.Count > 0)
+                {
+                    Log.Message("[Lilly Equipment Def Preset Creator] 원본 Def가 누락된 복제 대상 "
+                        + temporarilyUnavailableCloneNames.Count + "개는 기존 레시피를 유지합니다. "
+                        + "유효한 원본이 있는 대상만 갱신합니다.");
+                }
+                else
+                {
+                    Log.Message("[Lilly Equipment Def Preset Creator] 현재 선택된 복제 대상이 없습니다. "
+                        + "기존 복제 Def는 유지하고 연결된 레시피를 비활성화합니다.");
+                }
             }
 
-            GenerateRecipeDefs(generatedEntries, updateExisting, content, result);
+            GenerateRecipeDefs(generatedEntries, updateExisting, content, result,
+                temporarilyUnavailableCloneNames);
             DefDatabase<ThingDef>.InitializeShortHashDictionary();
             ApparelProperties.ResetStaticData();
             PawnApparelGenerator.Reset();
@@ -239,7 +282,9 @@ namespace Lilly.EquipmentDefPresetCreator.Generation
                 + result.ThingDefsCreated + " / 갱신 장비 " + result.ThingDefsUpdated
                 + " / 신규 레시피 " + result.RecipeDefsCreated
                 + " / 갱신 레시피 " + result.RecipeDefsUpdated
-                + " / 비활성화 레시피 " + result.RecipeDefsDisabled);
+                + " / 비활성화 레시피 " + result.RecipeDefsDisabled
+                + " / 보류 원본 Def " + result.UnavailableSourceDefs
+                + " / 건너뛴 누락 Def 참조 " + result.MissingDefReferences);
             return result;
         }
 
@@ -264,9 +309,14 @@ namespace Lilly.EquipmentDefPresetCreator.Generation
 
         public static string BuildDefName(EquipmentDefPreset preset, ThingDef source)
         {
-            if (preset == null || source == null)
+            return BuildDefName(preset, source?.defName);
+        }
+
+        private static string BuildDefName(EquipmentDefPreset preset, string sourceDefName)
+        {
+            if (preset == null || string.IsNullOrWhiteSpace(sourceDefName))
                 return "";
-            return SanitizeDefName(preset.DefNamePrefix) + source.defName;
+            return SanitizeDefName(preset.DefNamePrefix) + sourceDefName;
         }
 
         private static string SanitizeDefName(string value)
@@ -580,12 +630,43 @@ namespace Lilly.EquipmentDefPresetCreator.Generation
                 : new ThingDefCountClass(x.thingDef, x.count) { stuff = x.stuff }).ToList();
         }
 
-        private static void ApplyCommonSettings(ThingDef clone, EquipmentDefPreset preset)
+        private static void RecordMissingDefReference(
+            RuntimeApplyResult result,
+            string defType,
+            string defName,
+            string ownerDefName)
+        {
+            if (result != null)
+                result.MissingDefReferences++;
+
+            Log.Warning("[Lilly Equipment Def Preset Creator] " + defType + "를 찾을 수 없어 이번 적용에서 건너뜁니다. "
+                + "저장된 설정값은 삭제하지 않습니다: " + defName
+                + (string.IsNullOrWhiteSpace(ownerDefName) ? "" : " / 대상: " + ownerDefName));
+        }
+
+        private static List<string> GetMissingStatDefNames(EquipmentDefPreset preset)
+        {
+            return (preset.StatBases ?? new List<EquipmentStatOverride>())
+                .Concat(preset.StatFactors ?? new List<EquipmentStatOverride>())
+                .Concat(preset.StatOffsets ?? new List<EquipmentStatOverride>())
+                .Where(entry => entry != null && entry.Enabled
+                    && !string.IsNullOrWhiteSpace(entry.StatDefName))
+                .Select(entry => entry.StatDefName)
+                .Distinct(StringComparer.Ordinal)
+                .Where(name => DefDatabase<StatDef>.GetNamedSilentFail(name) == null)
+                .ToList();
+        }
+
+        private static void ApplyCommonSettings(
+            ThingDef clone,
+            EquipmentDefPreset preset,
+            RuntimeApplyResult result)
         {
             if (preset.OverrideStackLimit)
                 clone.stackLimit = Math.Max(1, preset.StackLimit);
 
-            if (preset.ClearOriginalStats)
+            List<string> missingStats = GetMissingStatDefNames(preset);
+            if (preset.ClearOriginalStats && missingStats.Count == 0)
             {
                 int removedBaseCount = clone.statBases?.Count ?? 0;
                 int removedOffsetCount = clone.equippedStatOffsets?.Count ?? 0;
@@ -603,9 +684,15 @@ namespace Lilly.EquipmentDefPresetCreator.Generation
                     + " / Offset " + removedOffsetCount
                     + " / 체크된 Base·Factor·Offset만 적용합니다.");
             }
+            else if (preset.ClearOriginalStats && missingStats.Count > 0)
+            {
+                Log.Warning("[Lilly Equipment Def Preset Creator] 누락된 StatDef가 있어 원본 스탯을 초기화하지 않습니다. "
+                    + "사용 가능한 설정만 적용하고 원본 스탯은 유지합니다: "
+                    + clone.defName + " / " + string.Join(", ", missingStats));
+            }
 
-            ApplyStatOverrides(clone.statBases, preset.StatBases);
-            ApplyStatOverrides(clone.equippedStatOffsets, preset.StatOffsets);
+            ApplyStatOverrides(clone.statBases, preset.StatBases, result, clone.defName);
+            ApplyStatOverrides(clone.equippedStatOffsets, preset.StatOffsets, result, clone.defName);
 
             if (clone.tradeTags == null)
                 clone.tradeTags = new List<string>();
@@ -620,14 +707,21 @@ namespace Lilly.EquipmentDefPresetCreator.Generation
                 StatDef stat = DefDatabase<StatDef>.GetNamedSilentFail(entry.StatDefName);
                 if (stat != null)
                     factors.Add(new StatModifier { stat = stat, value = entry.Value });
+                else
+                    RecordMissingDefReference(result, "StatDef", entry.StatDefName, clone.defName);
             }
 
+            clone.modExtensions ??= new List<DefModExtension>();
             clone.modExtensions.RemoveAll(x => x is EquipmentStatFactorsExtension);
             if (factors.Count > 0)
                 clone.modExtensions.Add(new EquipmentStatFactorsExtension { statFactors = factors });
         }
 
-        private static void ApplyStatOverrides(List<StatModifier> target, List<EquipmentStatOverride> entries)
+        private static void ApplyStatOverrides(
+            List<StatModifier> target,
+            List<EquipmentStatOverride> entries,
+            RuntimeApplyResult result,
+            string ownerDefName)
         {
             if (target == null)
                 return;
@@ -638,7 +732,7 @@ namespace Lilly.EquipmentDefPresetCreator.Generation
                 StatDef stat = DefDatabase<StatDef>.GetNamedSilentFail(entry.StatDefName);
                 if (stat == null)
                 {
-                    Log.Warning("[Lilly Equipment Def Preset Creator] StatDef를 찾을 수 없습니다: " + entry.StatDefName);
+                    RecordMissingDefReference(result, "StatDef", entry.StatDefName, ownerDefName);
                     continue;
                 }
 
@@ -650,7 +744,10 @@ namespace Lilly.EquipmentDefPresetCreator.Generation
             }
         }
 
-        private static void ApplyApparelSettings(ThingDef clone, EquipmentDefPreset preset)
+        private static void ApplyApparelSettings(
+            ThingDef clone,
+            EquipmentDefPreset preset,
+            RuntimeApplyResult result)
         {
             if (clone.apparel == null)
                 return;
@@ -660,9 +757,25 @@ namespace Lilly.EquipmentDefPresetCreator.Generation
 
             if (preset.ReplaceBodyPartGroups)
             {
-                clone.apparel.bodyPartGroups = preset.BodyPartGroupDefNames
-                    .Select(x => DefDatabase<BodyPartGroupDef>.GetNamedSilentFail(x))
-                    .Where(x => x != null).Distinct().ToList();
+                List<string> requestedGroups = (preset.BodyPartGroupDefNames ?? new List<string>())
+                    .Where(name => !string.IsNullOrWhiteSpace(name))
+                    .Distinct(StringComparer.Ordinal).ToList();
+                var resolvedGroups = new List<BodyPartGroupDef>();
+
+                foreach (string defName in requestedGroups)
+                {
+                    BodyPartGroupDef group = DefDatabase<BodyPartGroupDef>.GetNamedSilentFail(defName);
+                    if (group == null)
+                        RecordMissingDefReference(result, "BodyPartGroupDef", defName, clone.defName);
+                    else if (!resolvedGroups.Contains(group))
+                        resolvedGroups.Add(group);
+                }
+
+                if (resolvedGroups.Count > 0 || requestedGroups.Count == 0)
+                    clone.apparel.bodyPartGroups = resolvedGroups;
+                else
+                    Log.Warning("[Lilly Equipment Def Preset Creator] 유효한 BodyPartGroupDef가 없어 원본 신체 부위 그룹을 유지합니다: "
+                        + clone.defName);
             }
 
             if (preset.ReplaceApparelLayers)
@@ -677,7 +790,10 @@ namespace Lilly.EquipmentDefPresetCreator.Generation
                 {
                     ApparelLayerDef layer = DefDatabase<ApparelLayerDef>.GetNamedSilentFail(defName);
                     if (layer == null)
+                    {
                         unresolvedNames.Add(defName);
+                        RecordMissingDefReference(result, "ApparelLayerDef", defName, clone.defName);
+                    }
                     else if (!resolvedLayers.Contains(layer))
                         resolvedLayers.Add(layer);
                 }
@@ -737,7 +853,10 @@ namespace Lilly.EquipmentDefPresetCreator.Generation
             }
         }
 
-        private static void ApplyPresetCategoryAndCraftingSettings(ThingDef clone, EquipmentDefPreset preset)
+        private static void ApplyPresetCategoryAndCraftingSettings(
+            ThingDef clone,
+            EquipmentDefPreset preset,
+            RuntimeApplyResult result)
         {
             if (preset.UseLillyEquipmentPresetCategory)
             {
@@ -755,20 +874,27 @@ namespace Lilly.EquipmentDefPresetCreator.Generation
             }
             else if (preset.OverrideThingCategories)
             {
+                List<string> requestedCategories = (preset.ThingCategoryDefNames ?? new List<string>())
+                    .Where(name => !string.IsNullOrWhiteSpace(name))
+                    .Distinct(StringComparer.Ordinal).ToList();
                 var categories = new List<ThingCategoryDef>();
-                foreach (string defName in preset.ThingCategoryDefNames ?? Enumerable.Empty<string>())
+                foreach (string defName in requestedCategories)
                 {
                     ThingCategoryDef category = DefDatabase<ThingCategoryDef>.GetNamedSilentFail(defName);
                     if (category == null)
                     {
-                        Log.Warning("[Lilly Equipment Def Preset Creator] ThingCategoryDef를 찾지 못했습니다: "
-                            + defName + " (" + clone.defName + ")");
+                        RecordMissingDefReference(result, "ThingCategoryDef", defName, clone.defName);
                         continue;
                     }
                     if (!categories.Contains(category))
                         categories.Add(category);
                 }
-                clone.thingCategories = categories;
+
+                if (categories.Count > 0 || requestedCategories.Count == 0)
+                    clone.thingCategories = categories;
+                else
+                    Log.Warning("[Lilly Equipment Def Preset Creator] 유효한 ThingCategoryDef가 없어 원본 카테고리를 유지합니다: "
+                        + clone.defName);
             }
 
             if (preset.OverrideCraftingCosts)
@@ -781,8 +907,7 @@ namespace Lilly.EquipmentDefPresetCreator.Generation
                     ThingDef material = DefDatabase<ThingDef>.GetNamedSilentFail(entry.ThingDefName);
                     if (material == null)
                     {
-                        Log.Warning("[Lilly Equipment Def Preset Creator] 제작 재료를 찾지 못했습니다: "
-                            + entry.ThingDefName + " (" + clone.defName + ")");
+                        RecordMissingDefReference(result, "제작 재료 ThingDef", entry.ThingDefName, clone.defName);
                         continue;
                     }
                     customCosts.Add(new ThingDefCountClass(material, entry.Count));
@@ -819,8 +944,7 @@ namespace Lilly.EquipmentDefPresetCreator.Generation
                     StuffCategoryDef category = DefDatabase<StuffCategoryDef>.GetNamedSilentFail(defName);
                     if (category == null)
                     {
-                        Log.Warning("[Lilly Equipment Def Preset Creator] StuffCategoryDef를 찾지 못했습니다: "
-                            + defName + " (" + clone.defName + ")");
+                        RecordMissingDefReference(result, "StuffCategoryDef", defName, clone.defName);
                         continue;
                     }
                     if (!categories.Contains(category))
@@ -863,17 +987,18 @@ namespace Lilly.EquipmentDefPresetCreator.Generation
                         break;
                     }
 
-                    var selectedWorkTables = new List<ThingDef>();
-                    foreach (string defName in preset.RecipeUserDefNames ?? Enumerable.Empty<string>())
-                    {
-                        ThingDef workTable = DefDatabase<ThingDef>.GetNamedSilentFail(defName);
-                        if (workTable != null && workTable.IsWorkTable && !selectedWorkTables.Contains(workTable))
-                            selectedWorkTables.Add(workTable);
-                    }
+                    var selectedWorkTables = ResolveSelectedWorkTables(
+                        preset.RecipeUserDefNames, clone.defName, result);
 
                     if (preset.RecipeUserMode == EquipmentRecipeUserMode.Replace)
                     {
-                        clone.recipeMaker.recipeUsers = selectedWorkTables;
+                        bool hasSavedWorktableNames = (preset.RecipeUserDefNames ?? new List<string>())
+                            .Any(name => !string.IsNullOrWhiteSpace(name));
+                        if (selectedWorkTables.Count > 0 || !hasSavedWorktableNames)
+                            clone.recipeMaker.recipeUsers = selectedWorkTables;
+                        else
+                            Log.Warning("[Lilly Equipment Def Preset Creator] 선택한 제작대 Def가 모두 없어 원본 제작대 목록을 유지합니다: "
+                                + clone.defName);
                     }
                     else
                     {
@@ -885,6 +1010,41 @@ namespace Lilly.EquipmentDefPresetCreator.Generation
                     }
                     break;
             }
+        }
+
+        private static List<ThingDef> ResolveSelectedWorkTables(
+            IEnumerable<string> defNames,
+            string ownerDefName,
+            RuntimeApplyResult result)
+        {
+            var selectedWorkTables = new List<ThingDef>();
+            foreach (string defName in defNames ?? Enumerable.Empty<string>())
+            {
+                if (string.IsNullOrWhiteSpace(defName))
+                    continue;
+
+                ThingDef workTable = DefDatabase<ThingDef>.GetNamedSilentFail(defName);
+                if (workTable == null)
+                {
+                    RecordMissingDefReference(result, "제작대 ThingDef", defName, ownerDefName);
+                    continue;
+                }
+
+                if (!workTable.IsWorkTable)
+                {
+                    Log.Warning("[Lilly Equipment Def Preset Creator] 저장된 제작대 항목이 현재 작업대 Def가 아닙니다. "
+                        + "설정값은 유지하고 이번 적용에서 제외합니다: " + defName
+                        + " / 대상: " + ownerDefName);
+                    if (result != null)
+                        result.MissingDefReferences++;
+                    continue;
+                }
+
+                if (!selectedWorkTables.Contains(workTable))
+                    selectedWorkTables.Add(workTable);
+            }
+
+            return selectedWorkTables;
         }
 
         private static void AddUnique(List<string> target, IEnumerable<string> values)
@@ -950,7 +1110,8 @@ namespace Lilly.EquipmentDefPresetCreator.Generation
             List<GeneratedEquipmentEntry> generatedEntries,
             bool updateExisting,
             ModContentPack content,
-            RuntimeApplyResult result)
+            RuntimeApplyResult result,
+            HashSet<string> temporarilyUnavailableCloneNames)
         {
             generatedEntries ??= new List<GeneratedEquipmentEntry>();
             var generatedSet = new HashSet<ThingDef>(
@@ -999,7 +1160,8 @@ namespace Lilly.EquipmentDefPresetCreator.Generation
             // DefDatabase removal is unsafe during play. Old generated recipes are detached from
             // worktables; complete Def removal happens naturally after the next game restart.
             if (updateExisting)
-                DisableStaleGeneratedRecipes(content, activeRecipeNames, result);
+                DisableStaleGeneratedRecipes(
+                    content, activeRecipeNames, temporarilyUnavailableCloneNames, result);
 
             DefDatabase<RecipeDef>.InitializeShortHashDictionary();
             RefreshWorktableRecipeCaches();
@@ -1090,6 +1252,7 @@ namespace Lilly.EquipmentDefPresetCreator.Generation
         private static void DisableStaleGeneratedRecipes(
             ModContentPack content,
             HashSet<string> activeRecipeNames,
+            HashSet<string> temporarilyUnavailableCloneNames,
             RuntimeApplyResult result)
         {
             foreach (RecipeDef recipe in DefDatabase<RecipeDef>.AllDefsListForReading)
@@ -1098,6 +1261,9 @@ namespace Lilly.EquipmentDefPresetCreator.Generation
                     || recipe.products == null
                     || !recipe.products.Any(product => product?.thingDef != null
                         && product.thingDef.generated && product.thingDef.modContentPack == content)
+                    || recipe.products.Any(product => product?.thingDef != null
+                        && temporarilyUnavailableCloneNames != null
+                        && temporarilyUnavailableCloneNames.Contains(product.thingDef.defName))
                     || activeRecipeNames.Contains(recipe.defName))
                 {
                     continue;
@@ -1153,7 +1319,7 @@ namespace Lilly.EquipmentDefPresetCreator.Generation
                 try
                 {
                     RecipeDef candidate = CloneExplicitRecipeDef(
-                        sourceRecipe, entry.Source, entry.Clone, entry.Preset, generatedRecipeName);
+                        sourceRecipe, entry.Source, entry.Clone, entry.Preset, generatedRecipeName, result);
                     RecipeDef registered = RegisterOrUpdateRecipeDef(
                         candidate, updateExisting, content, usedRecipeHashes, result);
                     if (registered != null)
@@ -1188,13 +1354,8 @@ namespace Lilly.EquipmentDefPresetCreator.Generation
             RuntimeApplyResult result,
             HashSet<string> activeRecipeNames)
         {
-            var selectedWorkTables = new List<ThingDef>();
-            foreach (string defName in entry.Preset.RecipeUserDefNames ?? Enumerable.Empty<string>())
-            {
-                ThingDef workTable = DefDatabase<ThingDef>.GetNamedSilentFail(defName);
-                if (workTable != null && workTable.IsWorkTable && !selectedWorkTables.Contains(workTable))
-                    selectedWorkTables.Add(workTable);
-            }
+            var selectedWorkTables = ResolveSelectedWorkTables(
+                entry.Preset.RecipeUserDefNames, entry.Clone?.defName, result);
 
             if (selectedWorkTables.Count == 0)
             {
@@ -1270,7 +1431,8 @@ namespace Lilly.EquipmentDefPresetCreator.Generation
             ThingDef sourceProduct,
             ThingDef generatedProduct,
             EquipmentDefPreset preset,
-            string generatedRecipeName)
+            string generatedRecipeName,
+            RuntimeApplyResult result)
         {
             var clone = (RecipeDef)MemberwiseCloneMethod.Invoke(sourceRecipe, null);
             clone.defName = generatedRecipeName;
@@ -1312,7 +1474,7 @@ namespace Lilly.EquipmentDefPresetCreator.Generation
                 : sourceRecipe.skillRequirements.Select(skill => skill == null
                     ? null
                     : (SkillRequirement)MemberwiseCloneMethod.Invoke(skill, null)).ToList();
-            clone.recipeUsers = GetExplicitRecipeUsers(sourceRecipe, preset);
+            clone.recipeUsers = GetExplicitRecipeUsers(sourceRecipe, preset, result);
 
             clone.forceHiddenSpecialFilters = CloneList(sourceRecipe.forceHiddenSpecialFilters);
             clone.appliedOnFixedBodyParts = CloneList(sourceRecipe.appliedOnFixedBodyParts);
@@ -1370,22 +1532,25 @@ namespace Lilly.EquipmentDefPresetCreator.Generation
 
         private static List<ThingDef> GetExplicitRecipeUsers(
             RecipeDef sourceRecipe,
-            EquipmentDefPreset preset)
+            EquipmentDefPreset preset,
+            RuntimeApplyResult result)
         {
             var originalUsers = sourceRecipe.AllRecipeUsers
                 .Where(user => user != null).Distinct().ToList();
-            var selectedUsers = new List<ThingDef>();
-
-            foreach (string defName in preset.RecipeUserDefNames ?? Enumerable.Empty<string>())
-            {
-                ThingDef workTable = DefDatabase<ThingDef>.GetNamedSilentFail(defName);
-                if (workTable != null && workTable.IsWorkTable && !selectedUsers.Contains(workTable))
-                    selectedUsers.Add(workTable);
-            }
+            var selectedUsers = ResolveSelectedWorkTables(
+                preset.RecipeUserDefNames, sourceRecipe.defName, result);
 
             switch (preset.RecipeUserMode)
             {
                 case EquipmentRecipeUserMode.Replace:
+                    bool hasSavedWorktableNames = (preset.RecipeUserDefNames ?? new List<string>())
+                        .Any(name => !string.IsNullOrWhiteSpace(name));
+                    if (selectedUsers.Count == 0 && hasSavedWorktableNames)
+                    {
+                        Log.Warning("[Lilly Equipment Def Preset Creator] 저장된 제작대 Def가 모두 없어 원본 레시피의 제작대 연결을 유지합니다: "
+                            + sourceRecipe.defName);
+                        return originalUsers;
+                    }
                     return selectedUsers;
                 case EquipmentRecipeUserMode.Add:
                     foreach (ThingDef workTable in selectedUsers)
