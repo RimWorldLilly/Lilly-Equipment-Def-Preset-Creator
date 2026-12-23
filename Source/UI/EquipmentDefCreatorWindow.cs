@@ -402,31 +402,6 @@ namespace Lilly.EquipmentDefPresetCreator.UI
             Widgets.Label(titleRect, "프리셋 편집: " + preset.Name);
             TooltipHandler.TipRegion(titleRect, "현재 프리셋의 장비 생성 설정을 편집합니다.");
 
-            Rect categoryRow = new Rect(inner.x, inner.y + 28f, inner.width, 23f);
-            const float categoryLabelWidth = 72f;
-            Widgets.Label(new Rect(categoryRow.x, categoryRow.y, categoryLabelWidth, categoryRow.height),
-                "소속 분류");
-            EquipmentPresetCategory currentCategory = settings.GetCategory(preset.CategoryId);
-            float categoryButtonWidth = Mathf.Clamp(inner.width * 0.34f, 170f, 260f);
-            Rect categoryButton = new Rect(categoryRow.x + categoryLabelWidth, categoryRow.y,
-                categoryButtonWidth, categoryRow.height);
-            string currentCategoryName = currentCategory?.Name ?? "분류 없음";
-            if (Widgets.ButtonText(categoryButton, currentCategoryName + " ▼"))
-            {
-                List<FloatMenuOption> categoryOptions = settings.Categories
-                    .OrderBy(item => item.Name, StringComparer.OrdinalIgnoreCase)
-                    .Select(category => new FloatMenuOption(category.Name,
-                        () => MovePresetToCategory(preset, category)))
-                    .ToList();
-                Find.WindowStack.Add(new FloatMenu(categoryOptions));
-            }
-            TooltipHandler.TipRegion(categoryButton,
-                "현재 프리셋이 속한 분류입니다. 다른 분류를 선택하면 프리셋을 이동합니다. "
-                + "프리셋 설정과 복제 대상은 변경되지 않습니다.");
-            Widgets.Label(new Rect(categoryButton.xMax + 8f, categoryRow.y,
-                Mathf.Max(80f, categoryRow.xMax - categoryButton.xMax - 8f), categoryRow.height),
-                "분류를 바꾸려면 버튼을 눌러 선택하세요.");
-
             List<PresetEditorTab> tabs = GetAvailablePresetEditorTabs(preset);
             if (!tabs.Contains(selectedEditorTab)) selectedEditorTab = PresetEditorTab.General;
             const float tabGap = 4f;
@@ -441,7 +416,7 @@ namespace Lilly.EquipmentDefPresetCreator.UI
             const float tabRowGap = 3f;
             float tabBarHeight = 6f + tabRows * tabHeight
                 + (useTwoLineTabs ? (tabRows - 1) * tabRowGap : 0f);
-            Rect tabBar = new Rect(inner.x, inner.y + 55f, inner.width, tabBarHeight);
+            Rect tabBar = new Rect(inner.x, inner.y + 30f, inner.width, tabBarHeight);
             Widgets.DrawBoxSolidWithOutline(tabBar, new Color(0.075f, 0.085f, 0.10f, 1f), new Color(0.36f, 0.40f, 0.45f, 1f));
             float tabWidth = (tabBar.width - tabPadding * 2f - tabGap * (tabsPerRow - 1)) / tabsPerRow;
             for (int i = 0; i < tabs.Count; i++)
@@ -521,6 +496,10 @@ namespace Lilly.EquipmentDefPresetCreator.UI
             const float actionGap = 6f;
             Rect deleteRect = new Rect(footer.xMax - actionWidth * 2f - actionGap, footer.y + 3f, actionWidth, 26f);
             Rect saveRect = new Rect(deleteRect.xMax + actionGap, footer.y + 3f, actionWidth, 26f);
+            Rect categoryArea = new Rect(footer.x, footer.y + 3f,
+                Mathf.Max(0f, deleteRect.x - footer.x - 12f), 26f);
+            DrawPresetCategorySelector(categoryArea, preset);
+
             if (Widgets.ButtonText(deleteRect, "프리셋 삭제"))
             {
                 Find.WindowStack.Add(Dialog_MessageBox.CreateConfirmation(
@@ -532,6 +511,33 @@ namespace Lilly.EquipmentDefPresetCreator.UI
             TooltipHandler.TipRegion(deleteRect, "현재 프리셋과 해당 프리셋에 저장된 복제 대상 선택도 함께 삭제합니다.");
             if (Widgets.ButtonText(saveRect, "저장")) mod.WriteSettings();
             TooltipHandler.TipRegion(saveRect, "현재 프리셋의 모든 설정을 저장합니다.");
+        }
+
+        private void DrawPresetCategorySelector(Rect rect, EquipmentDefPreset preset)
+        {
+            const float categoryLabelWidth = 72f;
+            const float categoryGap = 6f;
+            float categoryButtonWidth = Mathf.Min(220f, rect.width - categoryLabelWidth - categoryGap);
+            if (categoryButtonWidth < 80f) return;
+
+            Widgets.Label(new Rect(rect.x, rect.y, categoryLabelWidth, rect.height), "소속 분류");
+            EquipmentPresetCategory currentCategory = settings.GetCategory(preset.CategoryId);
+            string currentCategoryName = currentCategory?.Name ?? "분류 없음";
+            Rect categoryButton = new Rect(rect.x + categoryLabelWidth + categoryGap, rect.y,
+                categoryButtonWidth, rect.height);
+            if (Widgets.ButtonText(categoryButton, currentCategoryName + " ▼"))
+            {
+                List<FloatMenuOption> categoryOptions = settings.Categories
+                    .OrderBy(item => item.Name, StringComparer.OrdinalIgnoreCase)
+                    .Select(category => new FloatMenuOption(category.Name,
+                        () => MovePresetToCategory(preset, category)))
+                    .ToList();
+                Find.WindowStack.Add(new FloatMenu(categoryOptions));
+            }
+
+            TooltipHandler.TipRegion(categoryButton,
+                "현재 프리셋이 속한 분류입니다. 다른 분류를 선택하면 프리셋을 이동합니다. "
+                + "프리셋 설정과 복제 대상은 변경되지 않습니다.");
         }
 
         private static List<PresetEditorTab> GetAvailablePresetEditorTabs(EquipmentDefPreset preset)
