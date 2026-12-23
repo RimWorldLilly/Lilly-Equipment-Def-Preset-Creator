@@ -69,9 +69,9 @@ namespace Lilly.EquipmentDefPresetCreator
 
             y = presetButton.yMax + 6f;
             Widgets.Label(new Rect(inRect.x, y, inRect.width, 58f),
-                "프리셋의 '복제 대상 의류' 탭에서 원본 장비를 선택하세요. "
-                + "실시간 적용은 기존 복제 Def 갱신, 새 Def 추가, 레시피·작업대 캐시 갱신을 수행합니다. "
-                + "선택 해제 또는 DefName 변경으로 남은 Def의 완전 삭제는 안전을 위해 게임 재시작 후 반영됩니다.");
+                "프리셋의 '복제 대상' 탭에서 원본 장비를 선택하세요. "
+                + "설정을 저장한 뒤 '실시간 Def 적용'을 누르면 새 장비 추가와 기존 복제 Def·레시피 갱신이 현재 게임에 반영됩니다. "
+                + "이미 등록된 복제 ThingDef의 완전 삭제는 안전을 위해 게임 재시작 후 반영됩니다.");
 
             y += 62f;
             Widgets.Label(new Rect(inRect.x, y, inRect.width, 24f), "전체 설정 백업");
@@ -228,7 +228,7 @@ namespace Lilly.EquipmentDefPresetCreator
                 WriteSettings();
                 settingsBackupName = selectedSettingsBackup;
                 Messages.Message("전체 설정을 불러왔습니다: " + selectedSettingsBackup
-                    + ". 복제 Def와 레시피는 게임 재시작 후 반영됩니다.",
+                    + ". 현재 게임에 적용하려면 모드 옵션의 '실시간 Def 적용'을 누르세요. 기존 복제 ThingDef의 완전 삭제는 게임 재시작 후 반영됩니다.",
                     MessageTypeDefOf.PositiveEvent, false);
             }
             catch (Exception ex)

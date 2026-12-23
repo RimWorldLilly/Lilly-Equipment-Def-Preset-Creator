@@ -317,14 +317,30 @@ namespace Lilly.EquipmentDefPresetCreator.UI
 
             List<PresetEditorTab> tabs = GetAvailablePresetEditorTabs(preset);
             if (!tabs.Contains(selectedEditorTab)) selectedEditorTab = PresetEditorTab.General;
-            Rect tabBar = new Rect(inner.x, inner.y + 29f, inner.width, 34f);
-            Widgets.DrawBoxSolidWithOutline(tabBar, new Color(0.075f, 0.085f, 0.10f, 1f), new Color(0.36f, 0.40f, 0.45f, 1f));
             const float tabGap = 4f;
-            float tabWidth = (tabBar.width - 10f - tabGap * (tabs.Count - 1)) / tabs.Count;
+            const float tabPadding = 5f;
+            const float minimumSingleLineTabWidth = 96f;
+            float singleLineTabWidth = (inner.width - tabPadding * 2f
+                - tabGap * (tabs.Count - 1)) / tabs.Count;
+            bool useTwoLineTabs = tabs.Count > 6 && singleLineTabWidth < minimumSingleLineTabWidth;
+            int tabsPerRow = useTwoLineTabs ? Mathf.CeilToInt(tabs.Count / 2f) : tabs.Count;
+            int tabRows = Mathf.CeilToInt(tabs.Count / (float)tabsPerRow);
+            float tabHeight = useTwoLineTabs ? 26f : 28f;
+            const float tabRowGap = 3f;
+            float tabBarHeight = 6f + tabRows * tabHeight
+                + (useTwoLineTabs ? (tabRows - 1) * tabRowGap : 0f);
+            Rect tabBar = new Rect(inner.x, inner.y + 29f, inner.width, tabBarHeight);
+            Widgets.DrawBoxSolidWithOutline(tabBar, new Color(0.075f, 0.085f, 0.10f, 1f), new Color(0.36f, 0.40f, 0.45f, 1f));
+            float tabWidth = (tabBar.width - tabPadding * 2f - tabGap * (tabsPerRow - 1)) / tabsPerRow;
             for (int i = 0; i < tabs.Count; i++)
             {
                 PresetEditorTab tabItem = tabs[i];
-                Rect tabRect = new Rect(tabBar.x + 5f + i * (tabWidth + tabGap), tabBar.y + 3f, tabWidth, tabBar.height - 6f);
+                int row = useTwoLineTabs ? i / tabsPerRow : 0;
+                int column = useTwoLineTabs ? i % tabsPerRow : i;
+                Rect tabRect = new Rect(
+                    tabBar.x + tabPadding + column * (tabWidth + tabGap),
+                    tabBar.y + 3f + row * (tabHeight + tabRowGap),
+                    tabWidth, tabHeight);
                 bool selected = selectedEditorTab == tabItem;
                 bool hovered = Mouse.IsOver(tabRect);
                 if (selected)
@@ -393,7 +409,14 @@ namespace Lilly.EquipmentDefPresetCreator.UI
             const float actionGap = 6f;
             Rect deleteRect = new Rect(footer.xMax - actionWidth * 2f - actionGap, footer.y + 3f, actionWidth, 26f);
             Rect saveRect = new Rect(deleteRect.xMax + actionGap, footer.y + 3f, actionWidth, 26f);
-            if (Widgets.ButtonText(deleteRect, "프리셋 삭제")) DeletePreset(preset);
+            if (Widgets.ButtonText(deleteRect, "프리셋 삭제"))
+            {
+                Find.WindowStack.Add(Dialog_MessageBox.CreateConfirmation(
+                    "'" + preset.Name + "' 프리셋을 삭제할까요?\n저장된 설정과 복제 대상 선택도 함께 삭제됩니다.",
+                    () => DeletePreset(preset),
+                    true,
+                    "프리셋 삭제 확인"));
+            }
             TooltipHandler.TipRegion(deleteRect, "현재 프리셋과 해당 프리셋에 저장된 복제 대상 선택도 함께 삭제합니다.");
             if (Widgets.ButtonText(saveRect, "저장")) mod.WriteSettings();
             TooltipHandler.TipRegion(saveRect, "현재 프리셋의 모든 설정을 저장합니다.");
@@ -433,40 +456,97 @@ namespace Lilly.EquipmentDefPresetCreator.UI
                 case PresetEditorTab.BodyParts: return "바디 파츠";
                 case PresetEditorTab.ApparelLayers: return "어필 레이어";
                 case PresetEditorTab.Weapon: return "무기";
-                case PresetEditorTab.CloneTargets: return "복제 대상 의류";
+                case PresetEditorTab.CloneTargets: return "복제 대상";
                 default: return tab.ToString();
             }
         }
         private void DrawPresetTabActionBar(Rect rect, EquipmentDefPreset preset, PresetEditorTab tabType)
         {
             string key = tabType.ToString();
-            if (!tabPresetNameBuffers.TryGetValue(key, out string name)) name = string.Empty;
+            bool isCommonStatsTab = tabType == PresetEditorTab.Stats;
+            string name = isCommonStatsTab
+                ? commonStatPresetName
+                : (tabPresetNameBuffers.TryGetValue(key, out string storedName) ? storedName : string.Empty);
+
             const float gap = 4f;
             float buttonWidth = Mathf.Max(48f, (rect.width - 132f - gap * 4f) / 4f);
             float nameWidth = Mathf.Max(70f, rect.width - buttonWidth * 4f - gap * 4f);
-            if (nameWidth > 190f) { buttonWidth = (rect.width - 190f - gap * 4f) / 4f; nameWidth = 190f; }
+            if (nameWidth > 190f)
+            {
+                buttonWidth = (rect.width - 190f - gap * 4f) / 4f;
+                nameWidth = 190f;
+            }
+
             Rect nameRect = new Rect(rect.x, rect.y, nameWidth, rect.height);
-            tabPresetNameBuffers[key] = Widgets.TextField(nameRect, name ?? string.Empty);
-            TooltipHandler.TipRegion(nameRect, "현재 탭 설정 템플릿 이름입니다.");
+            string updatedName = Widgets.TextField(nameRect, name ?? string.Empty);
+            if (isCommonStatsTab) commonStatPresetName = updatedName;
+            else tabPresetNameBuffers[key] = updatedName;
+            TooltipHandler.TipRegion(nameRect, isCommonStatsTab
+                ? "공통 스탯 템플릿 이름입니다. 스탯 탭의 전체 복사·붙여넣기·저장·불러오기에 사용합니다."
+                : "현재 탭 전체 설정 템플릿 이름입니다.");
+
             Rect copyRect = new Rect(nameRect.xMax + gap, rect.y, buttonWidth, rect.height);
-            if (Widgets.ButtonText(copyRect, "복사"))
+            if (Widgets.ButtonText(copyRect, "탭 복사"))
             {
-                if (tabType == PresetEditorTab.CloneTargets) SaveSelectionForPreset(preset);
-                copiedTabPresetSnapshot = ClonePreset(preset);
-                copiedTabPresetType = key;
-                Messages.Message(PresetEditorTabLabel(tabType) + " 탭 설정을 임시 복사했습니다.", MessageTypeDefOf.PositiveEvent, false);
+                if (isCommonStatsTab)
+                {
+                    CopyCommonStats(preset);
+                }
+                else
+                {
+                    if (tabType == PresetEditorTab.CloneTargets) SaveSelectionForPreset(preset);
+                    copiedTabPresetSnapshot = ClonePreset(preset);
+                    copiedTabPresetType = key;
+                    Messages.Message(PresetEditorTabLabel(tabType) + " 탭 설정을 임시 복사했습니다.", MessageTypeDefOf.PositiveEvent, false);
+                }
             }
+            TooltipHandler.TipRegion(copyRect, isCommonStatsTab
+                ? "현재 프리셋의 공통 스탯(Base / Factor / Offset)을 임시 복사합니다."
+                : "현재 탭의 모든 설정을 임시 복사합니다.");
+
             Rect pasteRect = new Rect(copyRect.xMax + gap, rect.y, buttonWidth, rect.height);
-            bool canPaste = copiedTabPresetSnapshot != null && string.Equals(copiedTabPresetType, key, StringComparison.Ordinal);
-            if (Widgets.ButtonText(pasteRect, "붙여넣기"))
+            if (Widgets.ButtonText(pasteRect, "탭 붙여넣기"))
             {
-                if (!canPaste) Messages.Message("같은 종류의 탭을 먼저 복사해야 붙여넣을 수 있습니다.", MessageTypeDefOf.RejectInput, false);
-                else { ApplyPresetTabSnapshot(copiedTabPresetSnapshot, preset, tabType); Messages.Message(PresetEditorTabLabel(tabType) + " 탭 설정을 붙여넣었습니다.", MessageTypeDefOf.PositiveEvent, false); }
+                if (isCommonStatsTab)
+                {
+                    PasteCommonStats(preset);
+                }
+                else
+                {
+                    bool canPaste = copiedTabPresetSnapshot != null
+                        && string.Equals(copiedTabPresetType, key, StringComparison.Ordinal);
+                    if (!canPaste)
+                        Messages.Message("같은 종류의 탭을 먼저 복사해야 붙여넣을 수 있습니다.", MessageTypeDefOf.RejectInput, false);
+                    else
+                    {
+                        ApplyPresetTabSnapshot(copiedTabPresetSnapshot, preset, tabType);
+                        Messages.Message(PresetEditorTabLabel(tabType) + " 탭 설정을 붙여넣었습니다.", MessageTypeDefOf.PositiveEvent, false);
+                    }
+                }
             }
+            TooltipHandler.TipRegion(pasteRect, isCommonStatsTab
+                ? "임시 복사한 공통 스탯을 현재 프리셋에 적용합니다."
+                : "같은 종류의 탭에서 복사한 전체 설정을 현재 프리셋에 적용합니다.");
+
             Rect saveRect = new Rect(pasteRect.xMax + gap, rect.y, buttonWidth, rect.height);
-            if (Widgets.ButtonText(saveRect, "저장")) SavePresetTabTemplate(preset, tabType);
+            if (Widgets.ButtonText(saveRect, "탭 저장"))
+            {
+                if (isCommonStatsTab) SaveCommonStatPreset(preset);
+                else SavePresetTabTemplate(preset, tabType);
+            }
+            TooltipHandler.TipRegion(saveRect, isCommonStatsTab
+                ? "공통 스탯 템플릿을 이름 지정해 저장합니다."
+                : "현재 탭 전체 설정을 이름 지정해 저장합니다.");
+
             Rect loadRect = new Rect(saveRect.xMax + gap, rect.y, buttonWidth, rect.height);
-            if (Widgets.ButtonText(loadRect, "불러오기")) OpenPresetTabTemplateMenu(preset, tabType);
+            if (Widgets.ButtonText(loadRect, "탭 불러오기"))
+            {
+                if (isCommonStatsTab) OpenCommonStatPresetMenu(preset);
+                else OpenPresetTabTemplateMenu(preset, tabType);
+            }
+            TooltipHandler.TipRegion(loadRect, isCommonStatsTab
+                ? "저장된 공통 스탯 템플릿 또는 이전 버전의 스탯 탭 템플릿을 불러옵니다."
+                : "현재 탭 종류로 저장한 탭 전체 설정을 불러옵니다.");
         }
 
         private void SavePresetTabTemplate(EquipmentDefPreset preset, PresetEditorTab tabType)
@@ -1239,34 +1319,6 @@ namespace Lilly.EquipmentDefPresetCreator.UI
         private void DrawStatSettingsTable(EquipmentDefPreset preset, float width, ref float y)
         {
             Section("공통 스탯", width, ref y);
-            float actionGap = 4f;
-            float templateNameWidth = Mathf.Min(180f, width * 0.34f);
-            float actionWidth = Mathf.Max(42f, (width - templateNameWidth - actionGap * 4f) / 4f);
-            Rect nameRect = new Rect(0f, y, templateNameWidth, 23f);
-            commonStatPresetName = Widgets.TextField(nameRect, commonStatPresetName ?? "");
-            TooltipHandler.TipRegion(nameRect, "저장하거나 불러올 공통 스탯 템플릿 이름입니다.");
-
-            float actionX = nameRect.xMax + actionGap;
-            Rect copyRect = new Rect(actionX, y, actionWidth, 23f);
-            if (Widgets.ButtonText(copyRect, "복사")) CopyCommonStats(preset);
-            TooltipHandler.TipRegion(copyRect, "현재 프리셋의 Base / Factor / Offset 전체를 임시 복사합니다.");
-
-            actionX += actionWidth + actionGap;
-            Rect pasteRect = new Rect(actionX, y, actionWidth, 23f);
-            if (Widgets.ButtonText(pasteRect, "붙여넣기")) PasteCommonStats(preset);
-            TooltipHandler.TipRegion(pasteRect, "임시 복사한 공통 스탯을 현재 프리셋에 덮어씁니다.");
-
-            actionX += actionWidth + actionGap;
-            Rect saveRect = new Rect(actionX, y, actionWidth, 23f);
-            if (Widgets.ButtonText(saveRect, "저장")) SaveCommonStatPreset(preset);
-            TooltipHandler.TipRegion(saveRect, "이름을 지정해 현재 공통 스탯을 재사용 가능한 템플릿으로 저장합니다.");
-
-            actionX += actionWidth + actionGap;
-            Rect loadRect = new Rect(actionX, y, actionWidth, 23f);
-            if (Widgets.ButtonText(loadRect, "불러오기")) OpenCommonStatPresetMenu(preset);
-            TooltipHandler.TipRegion(loadRect, "저장된 공통 스탯 템플릿을 현재 프리셋에 불러옵니다.");
-
-            y += 27f;
             Rect searchRect = new Rect(0f, y, Mathf.Min(320f, width * 0.38f), 23f);
             statSearch = Widgets.TextField(searchRect, statSearch ?? "");
             TooltipHandler.TipRegion(searchRect, "번역된 표시 이름, StatDefName 또는 설명으로 스탯을 검색합니다.");
@@ -1401,30 +1453,52 @@ namespace Lilly.EquipmentDefPresetCreator.UI
 
         private void OpenCommonStatPresetMenu(EquipmentDefPreset preset)
         {
-            if (settings.CommonStatPresets.Count == 0)
+            var options = new List<FloatMenuOption>();
+            foreach (EquipmentCommonStatPreset savedPreset in settings.CommonStatPresets
+                .OrderBy(item => item.Name, StringComparer.OrdinalIgnoreCase))
+            {
+                EquipmentCommonStatPreset saved = savedPreset;
+                options.Add(new FloatMenuOption(
+                    saved.Name + " (Base " + CountEnabledEntries(saved.StatBases)
+                    + " / Factor " + CountEnabledEntries(saved.StatFactors)
+                    + " / Offset " + CountEnabledEntries(saved.StatOffsets)
+                    + (saved.ClearOriginalStats ? " / 원본 스탯 제거" : "") + ")",
+                    () =>
+                    {
+                        preset.StatBases = CloneStats(saved.StatBases);
+                        preset.StatFactors = CloneStats(saved.StatFactors);
+                        preset.StatOffsets = CloneStats(saved.StatOffsets);
+                        preset.ClearOriginalStats = saved.ClearOriginalStats;
+                        commonStatPresetName = saved.Name;
+                        statNumericBuffers.Clear();
+                        mod.WriteSettings();
+                    }));
+            }
+
+            // Keep named Stats-tab templates created by the previous toolbar available.
+            foreach (EquipmentPresetTabPreset savedTemplate in settings.PresetTabPresets
+                .Where(item => item != null && item.Snapshot != null
+                    && string.Equals(item.TabType, PresetEditorTab.Stats.ToString(), StringComparison.Ordinal))
+                .OrderBy(item => item.Name, StringComparer.OrdinalIgnoreCase))
+            {
+                EquipmentPresetTabPreset legacy = savedTemplate;
+                options.Add(new FloatMenuOption("이전 탭 템플릿 · " + legacy.Name, () =>
+                {
+                    preset.StatBases = CloneStats(legacy.Snapshot.StatBases);
+                    preset.StatFactors = CloneStats(legacy.Snapshot.StatFactors);
+                    preset.StatOffsets = CloneStats(legacy.Snapshot.StatOffsets);
+                    preset.ClearOriginalStats = legacy.Snapshot.ClearOriginalStats;
+                    commonStatPresetName = legacy.Name;
+                    statNumericBuffers.Clear();
+                    mod.WriteSettings();
+                }));
+            }
+
+            if (options.Count == 0)
             {
                 Messages.Message("저장된 공통 스탯 템플릿이 없습니다.", MessageTypeDefOf.RejectInput, false);
                 return;
             }
-
-            var options = settings.CommonStatPresets
-                .OrderBy(item => item.Name, StringComparer.OrdinalIgnoreCase)
-                .Select(item => new FloatMenuOption(
-                    item.Name + " (Base " + CountEnabledEntries(item.StatBases)
-                    + " / Factor " + CountEnabledEntries(item.StatFactors)
-                    + " / Offset " + CountEnabledEntries(item.StatOffsets)
-                    + (item.ClearOriginalStats ? " / 원본 스탯 제거" : "") + ")",
-                    () =>
-                    {
-                        preset.StatBases = CloneStats(item.StatBases);
-                        preset.StatFactors = CloneStats(item.StatFactors);
-                        preset.StatOffsets = CloneStats(item.StatOffsets);
-                        preset.ClearOriginalStats = item.ClearOriginalStats;
-                        commonStatPresetName = item.Name;
-                        statNumericBuffers.Clear();
-                        mod.WriteSettings();
-                    }))
-                .ToList();
 
             Find.WindowStack.Add(new FloatMenu(options, "공통 스탯 템플릿"));
         }
@@ -2304,7 +2378,7 @@ namespace Lilly.EquipmentDefPresetCreator.UI
             {
                 SaveSelectionForPreset(preset);
                 mod.WriteSettings();
-                Messages.Message(preset.Name + " 프리셋의 복제 대상 선택을 저장했습니다. 다음 게임 시작 시 생성됩니다.",
+                Messages.Message(preset.Name + " 프리셋의 복제 대상 선택을 저장했습니다. 현재 게임에 반영하려면 모드 옵션의 '실시간 Def 적용'을 누르세요.",
                     MessageTypeDefOf.TaskCompletion, false);
             }
             TooltipHandler.TipRegion(saveTargetsRect,
@@ -2542,7 +2616,8 @@ namespace Lilly.EquipmentDefPresetCreator.UI
                 && sourceFilterTradeTags.Count == 0 && sourceFilterApparelLayers.Count == 0)
                 return true;
 
-            if (source?.apparel == null) return false;
+            // Apparel filters apply only to apparel; they must not hide weapons in All Equipment presets.
+            if (source?.apparel == null) return true;
 
             if (sourceFilterBodyPartGroups.Count > 0
                 && !(source.apparel.bodyPartGroups?.Any(value => value != null
@@ -2884,6 +2959,7 @@ namespace Lilly.EquipmentDefPresetCreator.UI
 
         private void DeletePreset(EquipmentDefPreset preset)
         {
+            if (preset == null) return;
             settings.Presets.Remove(preset);
             selectedPresetId = settings.Presets.FirstOrDefault(x => x.CategoryId == selectedCategoryId)?.Id;
             statNumericBuffers.Clear();
