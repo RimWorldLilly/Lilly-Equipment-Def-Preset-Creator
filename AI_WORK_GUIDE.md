@@ -11,6 +11,17 @@
 
 > 작업 시작 전 [RimWorldModBase README.MD](https://github.com/RimWorldLilly/RimWorldModBase/blob/master/README.MD)를 먼저 읽는다. 공통 빌드·경로·버전·CHANGELOG 규칙은 베이스 README가 기준이다.
 
+## 누락된 원본 Def 및 의존 모드 처리 규칙
+
+- `SelectedSourceDefNames`의 값은 Def가 현재 설치되어 있는지와 무관하게 저장한다. `EnsureDefaults`에서 미등록 DefName을 제거하거나 자동 정리하지 않는다.
+- 원본 장비 Def가 없으면 해당 대상의 생성을 건너뛰되 프리셋과 선택 이름을 보존한다. 로그와 실시간 적용 결과에 누락 원본 개수를 표시한다.
+- 원본 Def가 임시로 누락된 경우 이전에 등록된 생성 ThingDef/RecipeDef를 선택 해제로 오인해 비활성화하지 않는다. 실제 선택 해제 대상과 임시 누락 대상을 구분한다.
+- 원본 모드가 다시 활성화되면 별도 재선택 없이 저장된 선택과 설정으로 재생성·갱신 가능해야 한다.
+- StatDef, BodyPartGroupDef, ApparelLayerDef, ThingCategoryDef, StuffCategoryDef, 제작 재료 ThingDef, 작업대 ThingDef가 누락되어도 예외가 발생하지 않도록 `GetNamedSilentFail`로 확인한다. 적용할 수 없는 참조는 로그를 남기고 건너뛰며 설정 문자열을 삭제하지 않는다.
+- 스탯 누락이 있는 동안 `ClearOriginalStats`를 무조건 실행하지 않는다. 누락된 스탯을 다시 적용할 수 있을 때까지 원본 스탯을 유지한다.
+- 교체 모드의 ThingCategory/BodyPartGroup/작업대 항목이 모두 누락된 경우 원본 목록을 유지해 빈 목록으로 인한 잘못된 Def·레시피를 만들지 않는다. 의도적으로 저장된 빈 선택 목록은 기존 동작을 유지한다.
+- 원본 장비 모드가 빠져 있으면 해당 원본에서 복제 Def를 새로 만들 수 없다. 세이브 내 기존 생성 장비의 Def 참조까지 보호하는 문제와 프리셋 설정 보존 문제를 혼동하지 말고, 세이브 안전성 한계를 문서에 명시한다.
+
 ## 프로젝트 개요
 
 - 모드: Lilly Equipment Def Preset Creator
