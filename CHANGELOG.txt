@@ -1,3 +1,6 @@
+v1.14.111
+- [빌드] GitHub Actions에서 컴파일한 DLL을 Assemblies 폴더에 커밋
+
 v1.14.110
 - [UI] 공통 스탯의 Base / Factor / Offset 라디오와 숫자 입력란을 한 줄로 재배치
 - [UI] 라디오 텍스트 라벨 폭을 2/3로 축소하고 Stat 항목명 열을 절반으로 줄여 수치 입력 공간 확대
