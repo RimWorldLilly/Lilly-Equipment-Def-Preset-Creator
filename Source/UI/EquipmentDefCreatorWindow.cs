@@ -2,6 +2,7 @@ using System;
 using System.Collections.Generic;
 using System.Globalization;
 using System.Linq;
+using Lilly.EquipmentDefPresetCreator.Defs;
 using Lilly.EquipmentDefPresetCreator.Generation;
 using Lilly.EquipmentDefPresetCreator.Settings;
 using RimWorld;
@@ -26,6 +27,7 @@ namespace Lilly.EquipmentDefPresetCreator.UI
         }
         private readonly EquipmentDefPresetCreatorMod mod;
         private readonly EquipmentDefPresetSettings settings;
+        private ThingDef comparisonDef;
 
         private Vector2 categoryScroll;
         private Vector2 presetScroll;
@@ -138,8 +140,100 @@ namespace Lilly.EquipmentDefPresetCreator.UI
 
         private void DrawHeader(Rect rect)
         {
-            Widgets.Label(new Rect(rect.x, rect.y, rect.width, 30f),
-                "Lilly 장비 Def 프리셋 제작기 · 프리셋 관리");
+            const float buttonHeight = 26f;
+            const float gap = 5f;
+            const float comparisonButtonWidth = 104f;
+            const float comparisonLabelWidth = 190f;
+            const float categoryAreaWidth = 180f;
+            const float deleteButtonWidth = 104f;
+            const float saveButtonWidth = 72f;
+
+            EquipmentDefPreset preset = settings.GetPreset(selectedPresetId);
+            float controlsWidth = comparisonButtonWidth + gap + comparisonLabelWidth;
+            if (preset != null)
+                controlsWidth += gap + categoryAreaWidth + gap + deleteButtonWidth + gap + saveButtonWidth;
+
+            float controlsX = rect.xMax - controlsWidth - 42f;
+            Rect titleRect = new Rect(rect.x, rect.y, Mathf.Max(80f, controlsX - rect.x - gap), buttonHeight);
+            const string headerTitle = "Lilly 장비 Def 프리셋 제작기 · 프리셋 관리";
+            Widgets.Label(titleRect, Text.ClampTextWithEllipsis(titleRect, headerTitle));
+
+            float x = controlsX;
+            Rect comparisonButtonRect = new Rect(x, rect.y, comparisonButtonWidth, buttonHeight);
+            if (Widgets.ButtonText(comparisonButtonRect, "비교 Def 선택"))
+                OpenComparisonDefMenu();
+            TooltipHandler.TipRegion(comparisonButtonRect, "스탯 표에서 원본 값을 확인할 장비 Def를 선택합니다.");
+
+            x = comparisonButtonRect.xMax + gap;
+            Rect comparisonLabelRect = new Rect(x, rect.y, comparisonLabelWidth, buttonHeight);
+            string comparisonLabel = comparisonDef == null ? "선택 안 됨" : comparisonDef.LabelCap.ToString();
+            GameFont oldFont = Text.Font;
+            TextAnchor oldAnchor = Text.Anchor;
+            bool oldWordWrap = Text.WordWrap;
+            Text.Font = GameFont.Tiny;
+            Text.Anchor = TextAnchor.MiddleLeft;
+            Text.WordWrap = false;
+            Widgets.Label(comparisonLabelRect.ContractedBy(4f),
+                Text.ClampTextWithEllipsis(comparisonLabelRect.ContractedBy(4f), comparisonLabel));
+            Text.WordWrap = oldWordWrap;
+            Text.Anchor = oldAnchor;
+            Text.Font = oldFont;
+            TooltipHandler.TipRegion(comparisonLabelRect,
+                comparisonDef == null
+                    ? "비교할 Def가 선택되지 않았습니다."
+                    : "표시 이름: " + comparisonDef.LabelCap
+                      + "\nDefName: " + comparisonDef.defName
+                      + "\n출처 모드: " + (comparisonDef.modContentPack?.Name ?? "Core"));
+
+            if (preset == null)
+                return;
+
+            x = comparisonLabelRect.xMax + gap;
+            Rect categoryRect = new Rect(x, rect.y, categoryAreaWidth, buttonHeight);
+            DrawPresetCategorySelector(categoryRect, preset);
+
+            x = categoryRect.xMax + gap;
+            Rect deleteRect = new Rect(x, rect.y, deleteButtonWidth, buttonHeight);
+            if (Widgets.ButtonText(deleteRect, "프리셋 삭제"))
+            {
+                Find.WindowStack.Add(Dialog_MessageBox.CreateConfirmation(
+                    "'" + preset.Name + "' 프리셋을 삭제할까요?\n저장된 설정과 복제 대상 선택도 함께 삭제됩니다.",
+                    () => DeletePreset(preset),
+                    true,
+                    "프리셋 삭제 확인"));
+            }
+            TooltipHandler.TipRegion(deleteRect, "현재 프리셋과 해당 프리셋에 저장된 복제 대상 선택도 함께 삭제합니다.");
+
+            x = deleteRect.xMax + gap;
+            Rect saveRect = new Rect(x, rect.y, saveButtonWidth, buttonHeight);
+            if (Widgets.ButtonText(saveRect, "저장"))
+                mod.WriteSettings();
+            TooltipHandler.TipRegion(saveRect, "현재 프리셋의 모든 설정을 저장합니다.");
+        }
+
+        private void OpenComparisonDefMenu()
+        {
+            var options = new List<FloatMenuOption>
+            {
+                new FloatMenuOption("비교 Def 선택 해제", () => comparisonDef = null)
+            };
+
+            List<ThingDef> candidates = DefDatabase<ThingDef>.AllDefsListForReading
+                .Where(def => def != null && (def.IsApparel || def.IsWeapon))
+                .OrderBy(def => def.modContentPack?.Name ?? "Core", StringComparer.OrdinalIgnoreCase)
+                .ThenBy(def => def.LabelCap.ToString(), StringComparer.OrdinalIgnoreCase)
+                .ThenBy(def => def.defName, StringComparer.Ordinal)
+                .ToList();
+
+            foreach (ThingDef def in candidates)
+            {
+                ThingDef candidate = def;
+                string modName = candidate.modContentPack?.Name ?? "Core";
+                string label = candidate.LabelCap.ToString() + " [" + candidate.defName + "] · " + modName;
+                options.Add(new FloatMenuOption(label, () => comparisonDef = candidate));
+            }
+
+            Find.WindowStack.Add(new FloatMenu(options, "비교할 장비 Def 선택"));
         }
 
         private void DrawPresetManager(Rect rect)
@@ -451,13 +545,9 @@ namespace Lilly.EquipmentDefPresetCreator.UI
 
             Rect tabActions = new Rect(inner.x, tabBar.yMax + 5f, inner.width, 25f);
             DrawPresetTabActionBar(tabActions, preset, selectedEditorTab);
-            const float footerHeight = 32f;
-            const float footerGap = 7f;
             float contentY = tabActions.yMax + 5f;
-            Rect contentRect = new Rect(inner.x, contentY, inner.width, Mathf.Max(80f, inner.yMax - contentY - footerHeight - footerGap));
+            Rect contentRect = new Rect(inner.x, contentY, inner.width, Mathf.Max(80f, inner.yMax - contentY));
             editorViewportHeight = contentRect.height;
-            Rect footer = new Rect(inner.x, inner.yMax - footerHeight, inner.width, footerHeight);
-            Widgets.DrawLineHorizontal(footer.x, footer.y - 4f, footer.width);
 
             if (selectedEditorTab == PresetEditorTab.CloneTargets)
             {
@@ -492,25 +582,6 @@ namespace Lilly.EquipmentDefPresetCreator.UI
                 Widgets.EndScrollView();
             }
 
-            const float actionWidth = 104f;
-            const float actionGap = 6f;
-            Rect deleteRect = new Rect(footer.xMax - actionWidth * 2f - actionGap, footer.y + 3f, actionWidth, 26f);
-            Rect saveRect = new Rect(deleteRect.xMax + actionGap, footer.y + 3f, actionWidth, 26f);
-            Rect categoryArea = new Rect(footer.x, footer.y + 3f,
-                Mathf.Max(0f, deleteRect.x - footer.x - 12f), 26f);
-            DrawPresetCategorySelector(categoryArea, preset);
-
-            if (Widgets.ButtonText(deleteRect, "프리셋 삭제"))
-            {
-                Find.WindowStack.Add(Dialog_MessageBox.CreateConfirmation(
-                    "'" + preset.Name + "' 프리셋을 삭제할까요?\n저장된 설정과 복제 대상 선택도 함께 삭제됩니다.",
-                    () => DeletePreset(preset),
-                    true,
-                    "프리셋 삭제 확인"));
-            }
-            TooltipHandler.TipRegion(deleteRect, "현재 프리셋과 해당 프리셋에 저장된 복제 대상 선택도 함께 삭제합니다.");
-            if (Widgets.ButtonText(saveRect, "저장")) mod.WriteSettings();
-            TooltipHandler.TipRegion(saveRect, "현재 프리셋의 모든 설정을 저장합니다.");
         }
 
         private void DrawPresetCategorySelector(Rect rect, EquipmentDefPreset preset)
@@ -1787,6 +1858,39 @@ namespace Lilly.EquipmentDefPresetCreator.UI
             y += rowHeight + 2f;
         }
 
+        private bool TryGetComparisonStatValue(string key, string statDefName, out float value)
+        {
+            value = 0f;
+            if (comparisonDef == null)
+                return false;
+
+            StatDef stat = DefDatabase<StatDef>.GetNamedSilentFail(statDefName);
+            if (stat == null)
+                return false;
+
+            List<StatModifier> sourceValues = null;
+            switch (key)
+            {
+                case "Base":
+                    sourceValues = comparisonDef.statBases;
+                    break;
+                case "Factor":
+                    sourceValues = comparisonDef.GetModExtension<EquipmentStatFactorsExtension>()?.statFactors;
+                    break;
+                case "Offset":
+                    sourceValues = comparisonDef.equippedStatOffsets;
+                    break;
+            }
+
+            StatModifier original = sourceValues?.FirstOrDefault(item =>
+                item != null && item.stat == stat);
+            if (original == null)
+                return false;
+
+            value = original.value;
+            return true;
+        }
+
         private void DrawPresetStatCell(
             Rect wholeRow, Rect cell, List<EquipmentStatOverride> entries,
             string name, string key, float defaultValue, string title)
@@ -1846,8 +1950,13 @@ namespace Lilly.EquipmentDefPresetCreator.UI
                 buffer = (entry?.Value ?? defaultValue).ToString("0.###", CultureInfo.InvariantCulture);
 
             float valueX = cell.x + modeAreaWidth + 3f;
-            Rect valueRect = new Rect(valueX, cell.y + 3f,
-                Mathf.Max(24f, cell.xMax - valueX - 2f), cell.height - 6f);
+            float valueAreaWidth = Mathf.Max(0f, cell.xMax - valueX - 2f);
+            const float comparisonGap = 3f;
+            float inputWidth = Mathf.Max(24f, (valueAreaWidth - comparisonGap) * 0.5f);
+            float comparisonWidth = Mathf.Max(0f, valueAreaWidth - inputWidth - comparisonGap);
+            Rect valueRect = new Rect(valueX, cell.y + 3f, inputWidth, cell.height - 6f);
+            Rect comparisonRect = new Rect(valueRect.xMax + comparisonGap, cell.y + 3f,
+                comparisonWidth, cell.height - 6f);
 
             // Keep the numeric field editable in every mode, but visually dim it
             // whenever the entered value is not currently applied to the clone.
@@ -1889,6 +1998,28 @@ namespace Lilly.EquipmentDefPresetCreator.UI
                     ? "현재 숫자 값이 복제 결과에 적용됩니다."
                     : "숫자는 언제든 입력할 수 있지만 현재 모드에서는 복제 결과에 적용되지 않습니다. "
                       + "값 지정 모드로 바꾸면 저장된 숫자가 적용됩니다.");
+
+            if (comparisonWidth >= 24f && TryGetComparisonStatValue(key, name, out float comparisonValue))
+            {
+                Widgets.DrawBoxSolidWithOutline(
+                    comparisonRect,
+                    new Color(0.11f, 0.13f, 0.16f, 1f),
+                    new Color(0.34f, 0.39f, 0.45f, 1f));
+                GameFont comparisonOldFont = Text.Font;
+                TextAnchor comparisonOldAnchor = Text.Anchor;
+                Text.Font = GameFont.Tiny;
+                Text.Anchor = TextAnchor.MiddleCenter;
+                Rect comparisonLabelRect = comparisonRect.ContractedBy(2f);
+                string comparisonText = comparisonValue.ToString("0.###", CultureInfo.InvariantCulture);
+                Widgets.Label(comparisonLabelRect,
+                    Text.ClampTextWithEllipsis(comparisonLabelRect, comparisonText));
+                Text.Anchor = comparisonOldAnchor;
+                Text.Font = comparisonOldFont;
+                TooltipHandler.TipRegion(comparisonRect,
+                    "비교 Def의 원본 " + title + " 값: " + comparisonText
+                    + "\n" + comparisonDef.LabelCap + " [" + comparisonDef.defName + "]");
+            }
+
             TooltipHandler.TipRegion(wholeRow,
                 title + "\nStatDefName: " + name
                 + "\n가로 라디오 버튼으로 원본 유지 / 입력값 지정 / 원본 제거를 선택합니다.");
