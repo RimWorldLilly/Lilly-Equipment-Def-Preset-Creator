@@ -57,10 +57,45 @@ namespace Lilly.EquipmentDefPresetCreator.Generation
             public EquipmentDefPreset Preset;
         }
 
+        public sealed class RuntimeApplyResult
+        {
+            public int ThingDefsCreated;
+            public int ThingDefsUpdated;
+            public int RecipeDefsCreated;
+            public int RecipeDefsUpdated;
+            public int RecipeDefsDisabled;
+        }
+
+        private const BindingFlags PublicInstanceDeclaredOnly =
+            BindingFlags.Instance | BindingFlags.Public | BindingFlags.DeclaredOnly;
+
+        private static readonly HashSet<string> PreservedDefIdentityFields =
+            new HashSet<string>(StringComparer.Ordinal)
+            {
+                "defName", "shortHash", "index", "modContentPack",
+                "fileName", "defNameHash", "debugRandomId"
+            };
+
         public static void Generate(EquipmentDefPresetSettings settings, ModContentPack content)
         {
+            GenerateInternal(settings, content, false);
+        }
+
+        public static RuntimeApplyResult ApplyRuntime(
+            EquipmentDefPresetSettings settings,
+            ModContentPack content)
+        {
+            return GenerateInternal(settings, content, true);
+        }
+
+        private static RuntimeApplyResult GenerateInternal(
+            EquipmentDefPresetSettings settings,
+            ModContentPack content,
+            bool updateExisting)
+        {
+            var result = new RuntimeApplyResult();
             if (settings == null || content == null)
-                return;
+                return result;
 
             settings.EnsureDefaults();
             var usedHashes = new HashSet<ushort>(
@@ -97,38 +132,67 @@ namespace Lilly.EquipmentDefPresetCreator.Generation
                     }
 
                     string cloneName = BuildDefName(preset, source);
-                    if (DefDatabase<ThingDef>.GetNamedSilentFail(cloneName) != null)
+                    ThingDef existing = DefDatabase<ThingDef>.GetNamedSilentFail(cloneName);
+                    bool updateOwned = existing != null
+                        && existing.generated
+                        && existing.modContentPack == content;
+
+                    if (existing != null && (!updateExisting || !updateOwned))
                     {
-                        Log.Warning("[Lilly Equipment Def Preset Creator] DefName 충돌로 건너뜁니다: " + cloneName);
+                        Log.Warning("[Lilly Equipment Def Preset Creator] DefName 충돌로 건너뜁니다: "
+                            + cloneName + (updateExisting
+                                ? " (이 모드가 생성한 Def가 아니므로 갱신하지 않습니다.)"
+                                : ""));
                         continue;
                     }
 
                     try
                     {
-                        ThingDef clone = CloneThingDef(source);
-                        clone.defName = cloneName;
-                        clone.label = (source.label.NullOrEmpty() ? source.defName : source.label)
+                        ThingDef candidate = CloneThingDef(source);
+                        candidate.defName = cloneName;
+                        candidate.label = (source.label.NullOrEmpty() ? source.defName : source.label)
                             + (preset.LabelSuffix ?? "");
-                        clone.description = preset.OverrideDescription
+                        candidate.description = preset.OverrideDescription
                             ? (preset.CustomDescription ?? "")
                             : source.description;
-                        clone.modContentPack = content;
-                        clone.generated = true;
-                        clone.shortHash = 0;
-                        clone.index = ushort.MaxValue;
-                        clone.ClearCachedData();
-                        clone.ResolveDefNameHash();
+                        candidate.modContentPack = content;
+                        candidate.generated = true;
+                        candidate.shortHash = existing?.shortHash ?? 0;
+                        candidate.index = existing?.index ?? ushort.MaxValue;
+                        candidate.ClearCachedData();
+                        candidate.ResolveDefNameHash();
 
-                        ApplyCommonSettings(clone, preset);
-                        if (clone.IsApparel)
-                            ApplyApparelSettings(clone, preset);
-                        if (clone.IsWeapon)
-                            ApplyWeaponSettings(clone, preset);
-                        ApplyPresetCategoryAndCraftingSettings(clone, preset);
+                        ApplyCommonSettings(candidate, preset);
+                        if (candidate.IsApparel)
+                            ApplyApparelSettings(candidate, preset);
+                        if (candidate.IsWeapon)
+                            ApplyWeaponSettings(candidate, preset);
+                        ApplyPresetCategoryAndCraftingSettings(candidate, preset);
 
-                        clone.shortHash = CreateUniqueShortHash(clone.defName, usedHashes);
-                        DefDatabase<ThingDef>.Add(clone);
-                        clone.PostSetIndices();
+                        ThingDef clone;
+                        if (existing == null)
+                        {
+                            candidate.shortHash = CreateUniqueShortHash(candidate.defName, usedHashes);
+                            DefDatabase<ThingDef>.Add(candidate);
+                            candidate.ResolveReferences();
+                            candidate.PostSetIndices();
+                            clone = candidate;
+                            result.ThingDefsCreated++;
+                            Log.Message("[Lilly Equipment Def Preset Creator] 실시간/초기 Def 등록: "
+                                + source.defName + " -> " + clone.defName + " / " + preset.Name);
+                        }
+                        else
+                        {
+                            CopyPublicDefFields(candidate, existing);
+                            existing.ResolveReferences();
+                            existing.PostSetIndices();
+                            ThingDefAllRecipesCache?.SetValue(existing, null);
+                            clone = existing;
+                            result.ThingDefsUpdated++;
+                            Log.Message("[Lilly Equipment Def Preset Creator] 실행 중 Def 갱신: "
+                                + source.defName + " -> " + clone.defName + " / " + preset.Name);
+                        }
+
                         generatedDefs.Add(clone);
                         generatedEntries.Add(new GeneratedEquipmentEntry
                         {
@@ -136,9 +200,6 @@ namespace Lilly.EquipmentDefPresetCreator.Generation
                             Clone = clone,
                             Preset = preset
                         });
-
-                        Log.Message("[Lilly Equipment Def Preset Creator] 장비 Def 생성: "
-                            + source.defName + " -> " + clone.defName + " / " + preset.Name);
                     }
                     catch (Exception ex)
                     {
@@ -148,22 +209,37 @@ namespace Lilly.EquipmentDefPresetCreator.Generation
                 }
             }
 
-            if (generatedDefs.Count == 0)
+            if (generatedDefs.Count == 0 && !updateExisting)
             {
                 Log.Warning("[Lilly Equipment Def Preset Creator] 생성된 장비가 없습니다. 저장된 복제 대상 수: "
                     + selectedSourceCount + ". 원본 Def 등록 여부, 프리셋 유형, DefName 충돌 및 초기화 로그를 확인하세요.");
-                return;
+                return result;
             }
 
-            Log.Message("[Lilly Equipment Def Preset Creator] 장비 Def 생성 완료: "
-                + generatedDefs.Count + "개. 이제 레시피 생성을 처리합니다.");
+            if (generatedDefs.Count > 0)
+            {
+                Log.Message("[Lilly Equipment Def Preset Creator] 장비 Def 처리 완료: 신규 "
+                    + result.ThingDefsCreated + "개 / 갱신 " + result.ThingDefsUpdated
+                    + "개. 레시피 갱신을 처리합니다.");
+                RefreshThingCategoryCaches(generatedDefs);
+            }
+            else if (updateExisting)
+            {
+                Log.Message("[Lilly Equipment Def Preset Creator] 현재 선택된 복제 대상이 없습니다. "
+                    + "기존 복제 Def는 유지하고 연결된 레시피를 비활성화합니다.");
+            }
 
-            RefreshThingCategoryCaches(generatedDefs);
-            GenerateRecipeDefs(generatedEntries);
+            GenerateRecipeDefs(generatedEntries, updateExisting, content, result);
             DefDatabase<ThingDef>.InitializeShortHashDictionary();
             ApparelProperties.ResetStaticData();
             PawnApparelGenerator.Reset();
-            Log.Message("[Lilly Equipment Def Preset Creator] 생성 장비 및 레시피 후처리가 완료되었습니다.");
+
+            Log.Message("[Lilly Equipment Def Preset Creator] Def 반영 완료: 신규 장비 "
+                + result.ThingDefsCreated + " / 갱신 장비 " + result.ThingDefsUpdated
+                + " / 신규 레시피 " + result.RecipeDefsCreated
+                + " / 갱신 레시피 " + result.RecipeDefsUpdated
+                + " / 비활성화 레시피 " + result.RecipeDefsDisabled);
+            return result;
         }
 
         public static bool IsSupportedEquipment(ThingDef def, EquipmentPresetTarget target)
@@ -826,10 +902,26 @@ namespace Lilly.EquipmentDefPresetCreator.Generation
 
         private static void RefreshThingCategoryCaches(List<ThingDef> generatedDefs)
         {
+            if (generatedDefs == null || generatedDefs.Count == 0)
+                return;
+
+            var updatedSet = new HashSet<ThingDef>(generatedDefs.Where(def => def != null));
             var affectedCategories = new HashSet<ThingCategoryDef>();
+
+            // Remove old memberships first so changing a preset's category is reflected immediately.
+            foreach (ThingCategoryDef category in DefDatabase<ThingCategoryDef>.AllDefsListForReading)
+            {
+                if (category?.childThingDefs == null)
+                    continue;
+
+                bool changed = category.childThingDefs.RemoveAll(def => updatedSet.Contains(def)) > 0;
+                if (changed)
+                    affectedCategories.Add(category);
+            }
+
             foreach (ThingDef generated in generatedDefs)
             {
-                if (generated.thingCategories == null)
+                if (generated?.thingCategories == null)
                     continue;
 
                 foreach (ThingCategoryDef category in generated.thingCategories)
@@ -853,104 +945,186 @@ namespace Lilly.EquipmentDefPresetCreator.Generation
             StorageSettings.ResetStaticData();
         }
 
-        private static void GenerateRecipeDefs(List<GeneratedEquipmentEntry> generatedEntries)
+        private static void GenerateRecipeDefs(
+            List<GeneratedEquipmentEntry> generatedEntries,
+            bool updateExisting,
+            ModContentPack content,
+            RuntimeApplyResult result)
         {
-            if (generatedEntries == null || generatedEntries.Count == 0)
-                return;
-
+            generatedEntries ??= new List<GeneratedEquipmentEntry>();
             var generatedSet = new HashSet<ThingDef>(
                 generatedEntries.Where(entry => entry?.Clone != null).Select(entry => entry.Clone));
-            // Keep a snapshot of the recipes that existed before registering any generated recipes.
-            // This lets us copy explicitly-authored RecipeDefs without accidentally cloning our own additions.
+
+            // Snapshot source recipes before registering/updating generated recipes.
             List<RecipeDef> sourceRecipes = DefDatabase<RecipeDef>.AllDefsListForReading
                 .Where(recipe => recipe != null).ToList();
             var usedRecipeHashes = new HashSet<ushort>(sourceRecipes.Select(recipe => recipe.shortHash));
-            int generatedRecipeCount = 0;
+            var activeRecipeNames = new HashSet<string>(StringComparer.Ordinal);
 
-            // First use the same implied-recipe path as Lilly Apparel Stat Cloner.
-            // RecipeDefGenerator builds recipes from ThingDef.recipeMaker and copies its recipeUsers.
-            foreach (RecipeDef recipe in RecipeDefGenerator.ImpliedRecipeDefs())
+            // Build/update implied recipes from the currently selected generated ThingDefs.
+            foreach (RecipeDef candidate in RecipeDefGenerator.ImpliedRecipeDefs())
             {
-                if (recipe == null || recipe.products == null
-                    || !recipe.products.Any(product => product != null && generatedSet.Contains(product.thingDef)))
+                if (candidate == null || candidate.products == null
+                    || !candidate.products.Any(product => product != null && generatedSet.Contains(product.thingDef)))
                     continue;
-
-                if (DefDatabase<RecipeDef>.GetNamedSilentFail(recipe.defName) != null)
-                {
-                    Log.Warning("[Lilly Equipment Def Preset Creator] 같은 이름의 레시피가 이미 있어 생성하지 않습니다: "
-                        + recipe.defName);
-                    continue;
-                }
 
                 try
                 {
-                    ThingDef generatedProduct = recipe.products
-                        .Where(product => product != null && generatedSet.Contains(product.thingDef))
-                        .Select(product => product.thingDef).FirstOrDefault();
-
-                    recipe.shortHash = CreateUniqueShortHash(recipe.defName, usedRecipeHashes);
-                    DefGenerator.AddImpliedDef<RecipeDef>(recipe);
-                    recipe.ResolveReferences();
-                    recipe.PostSetIndices();
-                    generatedRecipeCount++;
-
-                    string users = recipe.recipeUsers == null || recipe.recipeUsers.Count == 0
-                        ? "(작업대 지정 없음)"
-                        : string.Join(", ", recipe.recipeUsers
-                            .Where(user => user != null)
-                            .Select(user => user.defName));
-                    if (recipe.recipeUsers == null || recipe.recipeUsers.Count == 0)
+                    RecipeDef registered = RegisterOrUpdateRecipeDef(
+                        candidate, updateExisting, content, usedRecipeHashes, result);
+                    if (registered != null)
                     {
-                        Log.Warning("[Lilly Equipment Def Preset Creator] 레시피가 등록됐지만 사용할 작업대가 지정되지 않았습니다: "
-                            + recipe.defName);
-                    }
-                    else
-                    {
-                        Log.Message("[Lilly Equipment Def Preset Creator] 레시피 등록: "
-                            + recipe.defName + " / 작업대: " + users);
+                        activeRecipeNames.Add(registered.defName);
+                        Log.Message("[Lilly Equipment Def Preset Creator] implied 레시피 반영: "
+                            + registered.defName + " / 작업대: "
+                            + FormatRecipeUsers(registered.recipeUsers));
                     }
                 }
                 catch (Exception ex)
                 {
-                    Log.Error("[Lilly Equipment Def Preset Creator] 레시피 생성 실패: "
-                        + recipe.defName + "\n" + ex);
+                    Log.Error("[Lilly Equipment Def Preset Creator] implied 레시피 갱신 실패: "
+                        + candidate.defName + "\\n" + ex);
                 }
             }
 
-            // Some apparel/weapon mods define their crafting recipes as standalone RecipeDefs
-            // and leave ThingDef.recipeMaker null. The previous implied-only implementation
-            // could never generate a recipe for those items, even when a worktable was selected.
+            // Explicit RecipeDefs (without a ThingDef.recipeMaker) are cloned and updated separately.
             foreach (GeneratedEquipmentEntry entry in generatedEntries)
-                generatedRecipeCount += GenerateExplicitRecipeDefs(entry, sourceRecipes, usedRecipeHashes);
-
-            if (generatedRecipeCount > 0)
             {
-                DefDatabase<RecipeDef>.InitializeShortHashDictionary();
-            }
-            else if (generatedEntries.Any(entry => entry?.Clone?.recipeMaker != null))
-            {
-                Log.Warning("[Lilly Equipment Def Preset Creator] 복제 장비에는 recipeMaker가 있지만 등록할 레시피를 만들지 못했습니다. "
-                    + "원본 장비의 recipeMaker 및 기존 RecipeDef 연결을 확인하세요.");
+                GenerateExplicitRecipeDefs(
+                    entry, sourceRecipes, usedRecipeHashes, updateExisting,
+                    content, result, activeRecipeNames);
             }
 
-            if (ThingDefAllRecipesCache != null)
+            // DefDatabase removal is unsafe during play. Old generated recipes are detached from
+            // worktables; complete Def removal happens naturally after the next game restart.
+            if (updateExisting)
+                DisableStaleGeneratedRecipes(content, activeRecipeNames, result);
+
+            DefDatabase<RecipeDef>.InitializeShortHashDictionary();
+            RefreshWorktableRecipeCaches();
+
+            if (generatedEntries.Any(entry => entry?.Clone?.recipeMaker != null)
+                && result.RecipeDefsCreated == 0 && result.RecipeDefsUpdated == 0)
             {
-                foreach (ThingDef def in DefDatabase<ThingDef>.AllDefsListForReading
-                    .Where(workTable => workTable != null && workTable.IsWorkTable))
+                Log.Warning("[Lilly Equipment Def Preset Creator] 복제 장비에 recipeMaker가 있지만 "
+                    + "등록/갱신된 레시피가 없습니다. 원본 연결과 제작대 설정을 확인하세요.");
+            }
+        }
+
+        private static RecipeDef RegisterOrUpdateRecipeDef(
+            RecipeDef candidate,
+            bool updateExisting,
+            ModContentPack content,
+            HashSet<ushort> usedRecipeHashes,
+            RuntimeApplyResult result)
+        {
+            if (candidate == null)
+                return null;
+
+            candidate.modContentPack = content;
+            candidate.generated = true;
+            RecipeDef existing = DefDatabase<RecipeDef>.GetNamedSilentFail(candidate.defName);
+            if (existing != null)
+            {
+                if (!updateExisting || !existing.generated || existing.modContentPack != content)
                 {
-                    ThingDefAllRecipesCache.SetValue(def, null);
+                    Log.Warning("[Lilly Equipment Def Preset Creator] 같은 이름의 레시피가 있지만 "
+                        + "이 모드에서 생성한 레시피가 아니므로 갱신하지 않습니다: " + candidate.defName);
+                    return null;
+                }
+
+                CopyPublicDefFields(candidate, existing);
+                if (RecipeDefUiIconThing != null)
+                    RecipeDefUiIconThing.SetValue(existing, RecipeDefUiIconThing.GetValue(candidate));
+                existing.ResolveReferences();
+                existing.PostSetIndices();
+                ResetRecipeCaches(existing);
+                result.RecipeDefsUpdated++;
+                return existing;
+            }
+
+            candidate.shortHash = CreateUniqueShortHash(candidate.defName, usedRecipeHashes);
+            DefGenerator.AddImpliedDef<RecipeDef>(candidate);
+            candidate.ResolveReferences();
+            candidate.PostSetIndices();
+            ResetRecipeCaches(candidate);
+            result.RecipeDefsCreated++;
+            return candidate;
+        }
+
+        private static void ResetRecipeCaches(RecipeDef recipe)
+        {
+            if (recipe == null)
+                return;
+
+            RecipePremultipliedSmallIngredients?.SetValue(recipe, null);
+            RecipeDefWorkerCache?.SetValue(recipe, null);
+            RecipeDefWorkerCounterCache?.SetValue(recipe, null);
+            RecipeDefIngredientValueGetterCache?.SetValue(recipe, null);
+            RecipeDefCachedIcon?.SetValue(recipe, null);
+            RecipeDefResolvedCachedIcon?.SetValue(recipe, false);
+            RecipeDefSurgeryCache?.SetValue(recipe, null);
+        }
+
+        private static string FormatRecipeUsers(List<ThingDef> users)
+        {
+            return users == null || users.Count == 0
+                ? "(작업대 지정 없음)"
+                : string.Join(", ", users.Where(user => user != null).Select(user => user.defName));
+        }
+
+        private static void RefreshWorktableRecipeCaches()
+        {
+            if (ThingDefAllRecipesCache == null)
+                return;
+
+            foreach (ThingDef workTable in DefDatabase<ThingDef>.AllDefsListForReading
+                .Where(def => def != null && def.IsWorkTable))
+            {
+                ThingDefAllRecipesCache.SetValue(workTable, null);
+            }
+        }
+
+        private static void DisableStaleGeneratedRecipes(
+            ModContentPack content,
+            HashSet<string> activeRecipeNames,
+            RuntimeApplyResult result)
+        {
+            foreach (RecipeDef recipe in DefDatabase<RecipeDef>.AllDefsListForReading)
+            {
+                if (recipe == null || !recipe.generated || recipe.modContentPack != content
+                    || recipe.products == null
+                    || !recipe.products.Any(product => product?.thingDef != null
+                        && product.thingDef.generated && product.thingDef.modContentPack == content)
+                    || activeRecipeNames.Contains(recipe.defName))
+                {
+                    continue;
+                }
+
+                if (recipe.recipeUsers != null && recipe.recipeUsers.Count > 0)
+                {
+                    recipe.recipeUsers = new List<ThingDef>();
+                    recipe.ResolveReferences();
+                    ResetRecipeCaches(recipe);
+                    result.RecipeDefsDisabled++;
+                    Log.Message("[Lilly Equipment Def Preset Creator] 오래된 복제 레시피를 작업대에서 비활성화: "
+                        + recipe.defName);
                 }
             }
         }
 
-        private static int GenerateExplicitRecipeDefs(
+        private static void GenerateExplicitRecipeDefs(
             GeneratedEquipmentEntry entry,
             List<RecipeDef> sourceRecipes,
-            HashSet<ushort> usedRecipeHashes)
+            HashSet<ushort> usedRecipeHashes,
+            bool updateExisting,
+            ModContentPack content,
+            RuntimeApplyResult result,
+            HashSet<string> activeRecipeNames)
         {
             if (entry?.Source == null || entry.Clone == null || entry.Preset == null
                 || entry.Preset.RecipeUserMode == EquipmentRecipeUserMode.None)
-                return 0;
+                return;
 
             List<RecipeDef> matchingRecipes = sourceRecipes
                 .Where(recipe => recipe != null && recipe.products != null
@@ -964,77 +1138,52 @@ namespace Lilly.EquipmentDefPresetCreator.Generation
                     + "개. 지정 제작대는 복제 RecipeDef에 직접 연결합니다.");
             }
 
-            int generatedCount = 0;
             foreach (RecipeDef sourceRecipe in matchingRecipes)
             {
-                // The recipeMaker path above already produces Make_<defName> and Make_<defName>Bulk.
+                // Implied recipes have already been generated from the cloned ThingDef.recipeMaker.
                 if (entry.Source.recipeMaker != null && IsImpliedRecipeFor(sourceRecipe, entry.Source))
                     continue;
 
                 string generatedRecipeName = SanitizeDefName(
                     "Lilly_CloneRecipe_" + sourceRecipe.defName + "_" + entry.Clone.defName);
-                if (DefDatabase<RecipeDef>.GetNamedSilentFail(generatedRecipeName) != null)
-                {
-                    Log.Warning("[Lilly Equipment Def Preset Creator] 복제 레시피 이름이 이미 존재합니다: "
-                        + generatedRecipeName);
-                    continue;
-                }
 
                 try
                 {
-                    RecipeDef generatedRecipe = CloneExplicitRecipeDef(
+                    RecipeDef candidate = CloneExplicitRecipeDef(
                         sourceRecipe, entry.Source, entry.Clone, entry.Preset, generatedRecipeName);
-                    generatedRecipe.shortHash = CreateUniqueShortHash(generatedRecipe.defName, usedRecipeHashes);
-                    DefGenerator.AddImpliedDef<RecipeDef>(generatedRecipe);
-                    generatedRecipe.ResolveReferences();
-                    generatedRecipe.PostSetIndices();
-                    generatedCount++;
-
-                    string users = generatedRecipe.recipeUsers == null || generatedRecipe.recipeUsers.Count == 0
-                        ? "(작업대 지정 없음)"
-                        : string.Join(", ", generatedRecipe.recipeUsers
-                            .Where(user => user != null)
-                            .Select(user => user.defName));
-                    Log.Message("[Lilly Equipment Def Preset Creator] 별도 레시피 복제: "
-                        + sourceRecipe.defName + " -> " + generatedRecipe.defName
-                        + " / 작업대: " + users);
-                    if (generatedRecipe.recipeUsers == null || generatedRecipe.recipeUsers.Count == 0)
+                    RecipeDef registered = RegisterOrUpdateRecipeDef(
+                        candidate, updateExisting, content, usedRecipeHashes, result);
+                    if (registered != null)
                     {
-                        Log.Warning("[Lilly Equipment Def Preset Creator] 복제 레시피에 사용할 작업대가 없습니다: "
-                            + generatedRecipe.defName);
+                        activeRecipeNames.Add(registered.defName);
+                        Log.Message("[Lilly Equipment Def Preset Creator] 별도 레시피 반영: "
+                            + sourceRecipe.defName + " -> " + registered.defName
+                            + " / 작업대: " + FormatRecipeUsers(registered.recipeUsers));
                     }
                 }
                 catch (Exception ex)
                 {
-                    Log.Error("[Lilly Equipment Def Preset Creator] 별도 레시피 복제 실패: "
-                        + sourceRecipe.defName + " -> " + generatedRecipeName + "\n" + ex);
+                    Log.Error("[Lilly Equipment Def Preset Creator] 별도 레시피 복제/갱신 실패: "
+                        + sourceRecipe.defName + " -> " + generatedRecipeName + "\\n" + ex);
                 }
             }
 
-            if (entry.Clone.recipeMaker == null && matchingRecipes.Count == 0)
+            if (entry.Clone.recipeMaker == null && matchingRecipes.Count == 0
+                && (entry.Preset.RecipeUserMode == EquipmentRecipeUserMode.Add
+                    || entry.Preset.RecipeUserMode == EquipmentRecipeUserMode.Replace))
             {
-                // No original RecipeDef exists. Add/Replace explicitly means the user wants
-                // this item to be craftable on the selected worktables, so synthesize a maker
-                // from the cloned ThingDef's current cost/stuff settings and let RimWorld build
-                // the implied RecipeDef in its normal way.
-                if (entry.Preset.RecipeUserMode == EquipmentRecipeUserMode.Add
-                    || entry.Preset.RecipeUserMode == EquipmentRecipeUserMode.Replace)
-                {
-                    generatedCount += GenerateFallbackRecipeDef(entry, usedRecipeHashes);
-                }
-                else
-                {
-                    Log.Warning("[Lilly Equipment Def Preset Creator] 원본 제작 레시피가 없고 제작대 추가/교체도 선택되지 않아 기본 레시피를 만들지 않았습니다: "
-                        + entry.Source.defName);
-                }
+                GenerateFallbackRecipeDef(
+                    entry, usedRecipeHashes, updateExisting, content, result, activeRecipeNames);
             }
-
-            return generatedCount;
         }
 
-        private static int GenerateFallbackRecipeDef(
+        private static void GenerateFallbackRecipeDef(
             GeneratedEquipmentEntry entry,
-            HashSet<ushort> usedRecipeHashes)
+            HashSet<ushort> usedRecipeHashes,
+            bool updateExisting,
+            ModContentPack content,
+            RuntimeApplyResult result,
+            HashSet<string> activeRecipeNames)
         {
             var selectedWorkTables = new List<ThingDef>();
             foreach (string defName in entry.Preset.RecipeUserDefNames ?? Enumerable.Empty<string>())
@@ -1048,7 +1197,7 @@ namespace Lilly.EquipmentDefPresetCreator.Generation
             {
                 Log.Warning("[Lilly Equipment Def Preset Creator] 원본 레시피가 없어 기본 레시피를 만들 수 없습니다. "
                     + "유효한 제작대를 선택하세요: " + entry.Source.defName);
-                return 0;
+                return;
             }
 
             ThingDef clone = entry.Clone;
@@ -1068,47 +1217,38 @@ namespace Lilly.EquipmentDefPresetCreator.Generation
             };
 
             string expectedRecipeName = "Make_" + clone.defName;
-            RecipeDef generatedRecipe = RecipeDefGenerator.ImpliedRecipeDefs()
+            RecipeDef candidate = RecipeDefGenerator.ImpliedRecipeDefs()
                 .FirstOrDefault(recipe => recipe != null
                     && recipe.defName == expectedRecipeName
                     && recipe.products != null
                     && recipe.products.Any(product => product != null && product.thingDef == clone));
 
-            if (generatedRecipe == null)
+            if (candidate == null)
             {
                 clone.recipeMaker = null;
                 Log.Error("[Lilly Equipment Def Preset Creator] 복제 장비의 기본 RecipeDef 생성에 실패했습니다: "
                     + clone.defName);
-                return 0;
-            }
-
-            if (DefDatabase<RecipeDef>.GetNamedSilentFail(generatedRecipe.defName) != null)
-            {
-                Log.Warning("[Lilly Equipment Def Preset Creator] 기본 레시피 DefName이 이미 존재합니다: "
-                    + generatedRecipe.defName);
-                return 0;
+                return;
             }
 
             try
             {
-                generatedRecipe.shortHash = CreateUniqueShortHash(generatedRecipe.defName, usedRecipeHashes);
-                DefGenerator.AddImpliedDef<RecipeDef>(generatedRecipe);
-                generatedRecipe.ResolveReferences();
-                generatedRecipe.PostSetIndices();
-
-                string users = string.Join(", ", selectedWorkTables.Select(table => table.defName));
-                Log.Message("[Lilly Equipment Def Preset Creator] 기본 제작 레시피 생성: "
-                    + clone.defName + " -> " + generatedRecipe.defName
-                    + " / 작업대: " + users
-                    + " / 재료: " + generatedRecipe.ingredients.Count);
-                return 1;
+                RecipeDef registered = RegisterOrUpdateRecipeDef(
+                    candidate, updateExisting, content, usedRecipeHashes, result);
+                if (registered != null)
+                {
+                    activeRecipeNames.Add(registered.defName);
+                    Log.Message("[Lilly Equipment Def Preset Creator] 기본 제작 레시피 반영: "
+                        + clone.defName + " -> " + registered.defName
+                        + " / 작업대: " + FormatRecipeUsers(registered.recipeUsers)
+                        + " / 재료: " + registered.ingredients.Count);
+                }
             }
             catch (Exception ex)
             {
                 clone.recipeMaker = null;
-                Log.Error("[Lilly Equipment Def Preset Creator] 기본 제작 레시피 등록 실패: "
-                    + generatedRecipe.defName + "\n" + ex);
-                return 0;
+                Log.Error("[Lilly Equipment Def Preset Creator] 기본 제작 레시피 등록/갱신 실패: "
+                    + candidate.defName + "\\n" + ex);
             }
         }
 
@@ -1270,6 +1410,25 @@ namespace Lilly.EquipmentDefPresetCreator.Generation
         private static List<T> CloneList<T>(List<T> source)
         {
             return source == null ? null : new List<T>(source);
+        }
+
+        private static void CopyPublicDefFields(Def source, Def target)
+        {
+            if (source == null || target == null || source.GetType() != target.GetType())
+                throw new ArgumentException("Def 갱신 시 원본과 대상의 형식이 같아야 합니다.");
+
+            for (Type current = source.GetType();
+                current != null && typeof(Def).IsAssignableFrom(current);
+                current = current.BaseType)
+            {
+                foreach (FieldInfo field in current.GetFields(PublicInstanceDeclaredOnly))
+                {
+                    if (field.IsInitOnly || PreservedDefIdentityFields.Contains(field.Name))
+                        continue;
+
+                    field.SetValue(target, field.GetValue(source));
+                }
+            }
         }
 
         private static ushort CreateUniqueShortHash(string defName, HashSet<ushort> used)

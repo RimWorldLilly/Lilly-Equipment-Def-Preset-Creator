@@ -1,3 +1,12 @@
+v1.13.0
+- [추가] 모드 옵션 메인창에 실시간 Def 적용 버튼 추가
+- [추가] 이미 등록된 복제 ThingDef와 RecipeDef를 같은 객체·식별자로 유지하면서 현재 프리셋 설정으로 갱신
+- [추가] 게임 실행 중 새 복제 장비 Def와 제작 RecipeDef를 DefDatabase에 등록
+- [개선] ThingCategoryDef, RecipeDef shortHash, 작업대 레시피, ApparelProperties 및 관련 정적 캐시 갱신
+- [안전] 더 이상 선택되지 않은 기존 생성 레시피는 작업대 연결을 비워 비활성화하고, DefDatabase에서의 ThingDef 완전 삭제는 다음 게임 재시작으로 지연
+- [안전] 다른 모드 또는 XML 소유의 동일 DefName은 실시간 적용에서 덮어쓰지 않음
+- [문서] 실시간 적용 범위, 캐시 갱신 및 재시작이 필요한 삭제 동작을 한국어·영어 README와 AI 작업 가이드에 반영
+
 v1.13.85
 - [빌드] GitHub Actions에서 컴파일한 DLL을 Assemblies 폴더에 커밋
 
