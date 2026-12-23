@@ -184,6 +184,7 @@ namespace Lilly.EquipmentDefPresetCreator.Generation
                         else
                         {
                             CopyPublicDefFields(candidate, existing);
+                            existing.ClearCachedData();
                             existing.ResolveReferences();
                             existing.PostSetIndices();
                             ThingDefAllRecipesCache?.SetValue(existing, null);
@@ -1034,6 +1035,7 @@ namespace Lilly.EquipmentDefPresetCreator.Generation
                 }
 
                 CopyPublicDefFields(candidate, existing);
+                existing.ClearCachedData();
                 if (RecipeDefUiIconThing != null)
                     RecipeDefUiIconThing.SetValue(existing, RecipeDefUiIconThing.GetValue(candidate));
                 existing.ResolveReferences();
@@ -1104,6 +1106,7 @@ namespace Lilly.EquipmentDefPresetCreator.Generation
                 if (recipe.recipeUsers != null && recipe.recipeUsers.Count > 0)
                 {
                     recipe.recipeUsers = new List<ThingDef>();
+                    recipe.ClearCachedData();
                     recipe.ResolveReferences();
                     ResetRecipeCaches(recipe);
                     result.RecipeDefsDisabled++;

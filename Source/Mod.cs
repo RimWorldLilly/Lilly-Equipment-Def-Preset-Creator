@@ -1,6 +1,7 @@
 using System;
 using System.Linq;
 using HarmonyLib;
+using Lilly.EquipmentDefPresetCreator.Generation;
 using Lilly.EquipmentDefPresetCreator.Settings;
 using Lilly.EquipmentDefPresetCreator.UI;
 using RimWorld;
@@ -19,6 +20,7 @@ namespace Lilly.EquipmentDefPresetCreator
 
         private string settingsBackupName = "기본 설정";
         private string selectedSettingsBackup;
+        private bool runtimeApplyQueued;
 
         public EquipmentDefPresetCreatorMod(ModContentPack content) : base(content)
         {
@@ -46,16 +48,32 @@ namespace Lilly.EquipmentDefPresetCreator
         public override void DoSettingsWindowContents(Rect inRect)
         {
             float y = inRect.y;
-            Rect presetButton = new Rect(inRect.x, y, inRect.width, 36f);
+            const float buttonGap = 6f;
+            float buttonWidth = (inRect.width - buttonGap) * 0.5f;
+            Rect presetButton = new Rect(inRect.x, y, buttonWidth, 36f);
             if (Widgets.ButtonText(presetButton, "프리셋 편집 열기"))
                 Find.WindowStack.Add(new EquipmentDefCreatorWindow(this));
 
-            y = presetButton.yMax + 6f;
-            Widgets.Label(new Rect(inRect.x, y, inRect.width, 42f),
-                "각 프리셋의 '복제 대상 의류' 탭에서 원본 장비를 선택하고 저장하세요. "
-                + "복제 장비와 제작 레시피는 게임을 다시 시작할 때 등록됩니다.");
+            Rect runtimeApplyButton = new Rect(presetButton.xMax + buttonGap, y,
+                inRect.width - buttonWidth - buttonGap, 36f);
+            if (runtimeApplyQueued) GUI.color = Color.gray;
+            if (Widgets.ButtonText(runtimeApplyButton, runtimeApplyQueued ? "실시간 적용 대기 중..." : "실시간 Def 적용")
+                && !runtimeApplyQueued)
+            {
+                QueueRuntimeDefApply();
+            }
+            GUI.color = Color.white;
+            TooltipHandler.TipRegion(runtimeApplyButton,
+                "현재 프리셋으로 복제 장비와 레시피를 실행 중 갱신합니다. 기존 Def는 삭제하지 않고, "
+                + "더 이상 선택되지 않은 복제 레시피는 작업대에서 비활성화합니다.");
 
-            y += 46f;
+            y = presetButton.yMax + 6f;
+            Widgets.Label(new Rect(inRect.x, y, inRect.width, 58f),
+                "프리셋의 '복제 대상 의류' 탭에서 원본 장비를 선택하세요. "
+                + "실시간 적용은 기존 복제 Def 갱신, 새 Def 추가, 레시피·작업대 캐시 갱신을 수행합니다. "
+                + "선택 해제 또는 DefName 변경으로 남은 Def의 완전 삭제는 안전을 위해 게임 재시작 후 반영됩니다.");
+
+            y += 62f;
             Widgets.Label(new Rect(inRect.x, y, inRect.width, 24f), "전체 설정 백업");
             y += 24f;
 
@@ -102,6 +120,72 @@ namespace Lilly.EquipmentDefPresetCreator
             Widgets.Label(new Rect(inRect.x, y, inRect.width, 40f),
                 "백업에는 분류, 프리셋, 복제 대상 장비, 각 탭 템플릿과 목록 템플릿이 모두 포함됩니다. "
                 + "불러오기는 현재 모드 설정 전체를 백업 내용으로 교체합니다.");
+        }
+
+        private void QueueRuntimeDefApply()
+        {
+            if (runtimeApplyQueued)
+                return;
+
+            runtimeApplyQueued = true;
+            EquipmentDefGenerator.RuntimeApplyResult result = null;
+            Exception runtimeError = null;
+
+            try
+            {
+                Settings.EnsureDefaults();
+                WriteSettings();
+                Log.Message("[Lilly Equipment Def Preset Creator] 사용자가 실시간 Def 적용을 요청했습니다.");
+
+                LongEventHandler.QueueLongEvent(
+                    () =>
+                    {
+                        try
+                        {
+                            result = EquipmentDefGenerator.ApplyRuntime(Settings, Content);
+                        }
+                        catch (Exception ex)
+                        {
+                            runtimeError = ex;
+                            Log.Error("[Lilly Equipment Def Preset Creator] 실시간 Def 적용 실패:\\n" + ex);
+                        }
+                    },
+                    "Lilly Equipment Def Preset Creator - 실시간 Def 적용",
+                    false,
+                    ex =>
+                    {
+                        runtimeError = runtimeError ?? ex;
+                        Log.Error("[Lilly Equipment Def Preset Creator] 실시간 Def 적용 장기 작업 실패:\\n" + ex);
+                    },
+                    true,
+                    false,
+                    () =>
+                    {
+                        runtimeApplyQueued = false;
+                        if (runtimeError != null)
+                        {
+                            Messages.Message("실시간 Def 적용에 실패했습니다. Player.log를 확인하세요.",
+                                MessageTypeDefOf.RejectInput, false);
+                            return;
+                        }
+
+                        Messages.Message(
+                            "실시간 적용 완료: 장비 신규 " + result.ThingDefsCreated
+                            + " / 갱신 " + result.ThingDefsUpdated
+                            + ", 레시피 신규 " + result.RecipeDefsCreated
+                            + " / 갱신 " + result.RecipeDefsUpdated
+                            + " / 비활성화 " + result.RecipeDefsDisabled
+                            + ". 기존 장비 Def의 완전 삭제는 게임 재시작 후 반영됩니다.",
+                            MessageTypeDefOf.PositiveEvent, false);
+                    });
+            }
+            catch (Exception ex)
+            {
+                runtimeApplyQueued = false;
+                Log.Error("[Lilly Equipment Def Preset Creator] 실시간 Def 적용 예약 실패:\\n" + ex);
+                Messages.Message("실시간 Def 적용을 예약하지 못했습니다. Player.log를 확인하세요.",
+                    MessageTypeDefOf.RejectInput, false);
+            }
         }
 
         private void SaveSettingsBackup()
