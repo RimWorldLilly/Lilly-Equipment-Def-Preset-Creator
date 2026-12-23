@@ -40,7 +40,8 @@ namespace Lilly.EquipmentDefPresetCreator.UI
         private string selectedCategoryId;
         private string selectedPresetId;
         private string categoryNameBuffer = "";
-        private string categoryRenameBuffer = "";
+        private string editingCategoryId = "";
+        private string editingCategoryNameBuffer = "";
         private string presetSearch = "";
         private string sourceSearch = "";
         private string statSearch = "";
@@ -102,7 +103,6 @@ namespace Lilly.EquipmentDefPresetCreator.UI
             settings.EnsureDefaults();
             CacheBodyPartGroupHierarchyInfo();
             selectedCategoryId = settings.Categories.FirstOrDefault()?.Id;
-            categoryRenameBuffer = settings.Categories.FirstOrDefault()?.Name ?? "";
             selectedPresetId = settings.Presets.FirstOrDefault()?.Id;
             LoadSelectionForPreset(settings.GetPreset(selectedPresetId));
 
@@ -164,66 +164,44 @@ namespace Lilly.EquipmentDefPresetCreator.UI
 
             Rect title = new Rect(inner.x, y, inner.width, 24f);
             Widgets.Label(title, "분류 및 프리셋");
-            TooltipHandler.TipRegion(title, "분류는 접이식 그룹으로 표시하고 각 그룹 안에서 프리셋을 선택합니다.");
+            TooltipHandler.TipRegion(title, "분류별로 프리셋을 묶어 관리합니다. 각 분류 행 오른쪽에서 이름 변경과 삭제를 할 수 있습니다.");
             y += 26f;
 
-            Rect search = new Rect(inner.x, y, inner.width, 23f);
+            const float gap = 4f;
+            const float rowHeight = 23f;
+            const float searchLabelWidth = 48f;
+            Widgets.Label(new Rect(inner.x, y, searchLabelWidth, rowHeight), "검색 :");
+            Rect search = new Rect(inner.x + searchLabelWidth, y,
+                inner.width - searchLabelWidth, rowHeight);
             presetSearch = Widgets.TextField(search, presetSearch ?? string.Empty);
             TooltipHandler.TipRegion(search, "모든 분류에서 프리셋 이름과 설명을 검색합니다.");
             y += 26f;
 
-            const float gap = 4f;
-            float buttonWidth = 76f;
-            Rect categoryName = new Rect(inner.x, y, Mathf.Max(60f, inner.width - buttonWidth - gap), 23f);
+            const float categoryLabelWidth = 58f;
+            const float addCategoryButtonWidth = 76f;
+            Widgets.Label(new Rect(inner.x, y, categoryLabelWidth, rowHeight), "새 분류");
+            Rect categoryName = new Rect(inner.x + categoryLabelWidth, y,
+                Mathf.Max(50f, inner.width - categoryLabelWidth - addCategoryButtonWidth - gap), rowHeight);
             categoryNameBuffer = Widgets.TextField(categoryName, categoryNameBuffer ?? string.Empty);
-            TooltipHandler.TipRegion(categoryName, "새 분류 이름을 입력합니다.");
-            Rect addCategory = new Rect(categoryName.xMax + gap, y, buttonWidth, 23f);
-            if (Widgets.ButtonText(addCategory, "분류 추가") && !string.IsNullOrWhiteSpace(categoryNameBuffer))
-            {
-                string name = categoryNameBuffer.Trim();
-                if (settings.Categories.Any(item => string.Equals(item.Name, name, StringComparison.OrdinalIgnoreCase)))
-                    Messages.Message("같은 이름의 분류가 이미 있습니다.", MessageTypeDefOf.RejectInput, false);
-                else
-                {
-                    var category = new EquipmentPresetCategory(name);
-                    settings.Categories.Add(category);
-                    selectedCategoryId = category.Id;
-                    categoryRenameBuffer = category.Name;
-                    collapsedPresetCategories.Remove(category.Id);
-                    mod.WriteSettings();
-                }
-                categoryNameBuffer = string.Empty;
-            }
-            y += 26f;
-
-            EquipmentPresetCategory selectedCategory = settings.GetCategory(selectedCategoryId);
-            float renameWidth = 66f;
-            Rect renameInput = new Rect(inner.x, y, Mathf.Max(55f, inner.width - renameWidth * 2f - gap * 2f), 23f);
-            categoryRenameBuffer = Widgets.TextField(renameInput, categoryRenameBuffer ?? selectedCategory?.Name ?? string.Empty);
-            TooltipHandler.TipRegion(renameInput, "선택된 분류의 이름");
-            Rect rename = new Rect(renameInput.xMax + gap, y, renameWidth, 23f);
-            if (Widgets.ButtonText(rename, "이름 변경") && selectedCategory != null && !string.IsNullOrWhiteSpace(categoryRenameBuffer))
-            {
-                string name = categoryRenameBuffer.Trim();
-                if (settings.Categories.Any(item => item.Id != selectedCategory.Id
-                    && string.Equals(item.Name, name, StringComparison.OrdinalIgnoreCase)))
-                    Messages.Message("같은 이름의 분류가 이미 있습니다.", MessageTypeDefOf.RejectInput, false);
-                else { selectedCategory.Name = name; mod.WriteSettings(); }
-            }
-            Rect delete = new Rect(rename.xMax + gap, y, renameWidth, 23f);
-            if (Widgets.ButtonText(delete, "삭제")) DeleteCategory(selectedCategory);
+            TooltipHandler.TipRegion(categoryName, "추가할 분류의 이름을 입력합니다.");
+            Rect addCategory = new Rect(categoryName.xMax + gap, y, addCategoryButtonWidth, rowHeight);
+            if (Widgets.ButtonText(addCategory, "분류 추가"))
+                AddCategoryFromInput();
             y += 27f;
 
             float half = (inner.width - gap) * 0.5f;
-            if (Widgets.ButtonText(new Rect(inner.x, y, half, 24f), "+ 새 프리셋")) CreatePreset();
-            if (Widgets.ButtonText(new Rect(inner.x + half + gap, y, half, 24f), "선택 복제")) DuplicatePreset();
+            if (Widgets.ButtonText(new Rect(inner.x, y, half, 24f), "+ 새 프리셋"))
+                CreatePreset();
+            if (Widgets.ButtonText(new Rect(inner.x + half + gap, y, half, 24f), "선택 복제"))
+                DuplicatePreset();
             y += 28f;
 
             Rect listRect = new Rect(inner.x, y, inner.width, inner.yMax - y);
             string query = (presetSearch ?? string.Empty).Trim();
             var categoryItems = new Dictionary<string, List<EquipmentDefPreset>>(StringComparer.Ordinal);
             float contentHeight = 0f;
-            foreach (EquipmentPresetCategory category in settings.Categories.OrderBy(item => item.Name, StringComparer.OrdinalIgnoreCase))
+            foreach (EquipmentPresetCategory category in settings.Categories
+                .OrderBy(item => item.Name, StringComparer.OrdinalIgnoreCase))
             {
                 bool categoryMatches = query.Length > 0
                     && (category.Name ?? string.Empty).IndexOf(query, StringComparison.OrdinalIgnoreCase) >= 0;
@@ -236,39 +214,96 @@ namespace Lilly.EquipmentDefPresetCreator.UI
                 if (query.Length > 0 && !categoryMatches && visible.Count == 0) continue;
                 categoryItems[category.Id] = visible;
                 contentHeight += 29f;
-                if (query.Length > 0 || !collapsedPresetCategories.Contains(category.Id)) contentHeight += visible.Count * 52f;
+                if (query.Length > 0 || !collapsedPresetCategories.Contains(category.Id))
+                    contentHeight += visible.Count * 52f;
             }
 
-            Rect view = new Rect(0f, 0f, listRect.width - 18f, Mathf.Max(listRect.height, contentHeight + 4f));
+            Rect view = new Rect(0f, 0f, listRect.width - 18f,
+                Mathf.Max(listRect.height, contentHeight + 4f));
             Widgets.BeginScrollView(listRect, ref presetScroll, view);
             float rowY = 0f;
-            foreach (EquipmentPresetCategory category in settings.Categories.OrderBy(item => item.Name, StringComparer.OrdinalIgnoreCase))
+            foreach (EquipmentPresetCategory category in settings.Categories
+                .OrderBy(item => item.Name, StringComparer.OrdinalIgnoreCase))
             {
-                if (!categoryItems.TryGetValue(category.Id, out List<EquipmentDefPreset> visible)) continue;
+                if (!categoryItems.TryGetValue(category.Id, out List<EquipmentDefPreset> visible))
+                    continue;
+
                 bool collapsed = query.Length == 0 && collapsedPresetCategories.Contains(category.Id);
                 int total = settings.Presets.Count(item => item.CategoryId == category.Id);
-                Rect header = new Rect(0f, rowY, view.width - 34f, 25f);
-                if (category.Id == selectedCategoryId) Widgets.DrawHighlightSelected(header);
-                else Widgets.DrawBoxSolid(header, new Color(0.12f, 0.14f, 0.17f, 0.72f));
-                if (Widgets.ButtonInvisible(header))
+                Rect header = new Rect(0f, rowY, view.width - 4f, 25f);
+                if (category.Id == selectedCategoryId)
+                    Widgets.DrawHighlightSelected(header);
+                else
+                    Widgets.DrawBoxSolid(header, new Color(0.12f, 0.14f, 0.17f, 0.72f));
+
+                const float headerGap = 3f;
+                const float renameButtonWidth = 60f;
+                const float deleteButtonWidth = 46f;
+                const float addPresetButtonWidth = 25f;
+                float nameWidth = Mathf.Max(55f, header.width - renameButtonWidth
+                    - deleteButtonWidth - addPresetButtonWidth - headerGap * 3f - 8f);
+                Rect nameRect = new Rect(header.x + 4f, rowY + 2f, nameWidth, 21f);
+
+                if (string.Equals(editingCategoryId, category.Id, StringComparison.Ordinal))
                 {
-                    if (collapsed) collapsedPresetCategories.Remove(category.Id);
-                    else collapsedPresetCategories.Add(category.Id);
-                    selectedCategoryId = category.Id;
-                    categoryRenameBuffer = category.Name;
+                    editingCategoryNameBuffer = Widgets.TextField(nameRect,
+                        editingCategoryNameBuffer ?? category.Name);
+                    Rect saveName = new Rect(nameRect.xMax + headerGap, rowY + 1f,
+                        44f, 23f);
+                    Rect cancelName = new Rect(saveName.xMax + headerGap, rowY + 1f,
+                        44f, 23f);
+                    if (Widgets.ButtonText(saveName, "저장"))
+                        RenameCategory(category);
+                    if (Widgets.ButtonText(cancelName, "취소"))
+                    {
+                        editingCategoryId = string.Empty;
+                        editingCategoryNameBuffer = string.Empty;
+                    }
+                    TooltipHandler.TipRegion(nameRect, "분류 이름을 수정한 뒤 저장을 누르세요.");
                 }
-                Widgets.Label(new Rect(header.x + 5f, header.y + 2f, header.width - 10f, 21f),
-                    Text.ClampTextWithEllipsis(header, (collapsed ? "▶ " : "▼ ") + category.Name + " (" + total + ")"));
-                Rect addPreset = new Rect(header.xMax + 4f, rowY, 30f, 25f);
-                if (Widgets.ButtonText(addPreset, "+"))
+                else
                 {
-                    selectedCategoryId = category.Id;
-                    categoryRenameBuffer = category.Name;
-                    collapsedPresetCategories.Remove(category.Id);
-                    CreatePreset();
+                    if (Widgets.ButtonInvisible(nameRect))
+                    {
+                        if (collapsed) collapsedPresetCategories.Remove(category.Id);
+                        else collapsedPresetCategories.Add(category.Id);
+                        selectedCategoryId = category.Id;
+                    }
+                    Widgets.Label(nameRect,
+                        Text.ClampTextWithEllipsis(nameRect,
+                            (collapsed ? "▶ " : "▼ ") + category.Name + " (" + total + ")"));
+
+                    Rect renameCategory = new Rect(nameRect.xMax + headerGap, rowY + 1f,
+                        renameButtonWidth, 23f);
+                    if (Widgets.ButtonText(renameCategory, "이름 변경"))
+                    {
+                        editingCategoryId = category.Id;
+                        editingCategoryNameBuffer = category.Name;
+                    }
+                    TooltipHandler.TipRegion(renameCategory, "'" + category.Name + "' 분류 이름 변경");
+
+                    Rect deleteCategory = new Rect(renameCategory.xMax + headerGap, rowY + 1f,
+                        deleteButtonWidth, 23f);
+                    bool canDeleteCategory = settings.Categories.Count > 1;
+                    if (!canDeleteCategory) GUI.color = Color.gray;
+                    if (Widgets.ButtonText(deleteCategory, "삭제") && canDeleteCategory)
+                        DeleteCategory(category);
+                    GUI.color = Color.white;
+                    TooltipHandler.TipRegion(deleteCategory, canDeleteCategory
+                        ? "이 분류를 삭제하고 소속 프리셋은 다른 분류로 이동합니다."
+                        : "마지막 분류는 삭제할 수 없습니다.");
+
+                    Rect addPreset = new Rect(deleteCategory.xMax + headerGap, rowY + 1f,
+                        addPresetButtonWidth, 23f);
+                    if (Widgets.ButtonText(addPreset, "+"))
+                    {
+                        selectedCategoryId = category.Id;
+                        collapsedPresetCategories.Remove(category.Id);
+                        CreatePreset();
+                    }
+                    TooltipHandler.TipRegion(addPreset, category.Name + " 분류에 프리셋 추가");
                 }
-                TooltipHandler.TipRegion(addPreset, category.Name + " 분류에 프리셋 추가");
-                rowY += 28f;
+                rowY += 29f;
 
                 if (!collapsed)
                 {
@@ -283,15 +318,16 @@ namespace Lilly.EquipmentDefPresetCreator.UI
                             SaveSourceScrollForCurrentCategory();
                             selectedPresetId = preset.Id;
                             selectedCategoryId = preset.CategoryId;
-                            categoryRenameBuffer = category.Name;
                             statNumericBuffers.Clear();
                             pendingCraftingMaterialDefNames.Clear();
                             craftingCostCountBuffers.Clear();
                             LoadSelectionForPreset(preset);
                             RestoreSourceScrollForCategory(preset.CategoryId);
                         }
-                        Widgets.Label(new Rect(row.x + 6f, row.y + 3f, row.width - 12f, 19f), preset.Name);
-                        Widgets.Label(new Rect(row.x + 6f, row.y + 22f, row.width - 12f, 19f),
+                        Widgets.Label(new Rect(row.x + 6f, row.y + 3f,
+                            row.width - 12f, 19f), preset.Name);
+                        Widgets.Label(new Rect(row.x + 6f, row.y + 22f,
+                            row.width - 12f, 19f),
                             TargetLabel(preset.Target) + " · " + preset.Description);
                         rowY += 52f;
                     }
@@ -300,7 +336,58 @@ namespace Lilly.EquipmentDefPresetCreator.UI
             Widgets.EndScrollView();
         }
 
-                private void DrawPresetEditorPanel(Rect rect)
+        private void AddCategoryFromInput()
+        {
+            string name = (categoryNameBuffer ?? string.Empty).Trim();
+            if (name.Length == 0)
+            {
+                Messages.Message("새 분류 이름을 입력하세요.", MessageTypeDefOf.RejectInput, false);
+                return;
+            }
+
+            if (settings.Categories.Any(item =>
+                string.Equals(item.Name, name, StringComparison.OrdinalIgnoreCase)))
+            {
+                Messages.Message("같은 이름의 분류가 이미 있습니다.", MessageTypeDefOf.RejectInput, false);
+                return;
+            }
+
+            var category = new EquipmentPresetCategory(name);
+            settings.Categories.Add(category);
+            selectedCategoryId = category.Id;
+            collapsedPresetCategories.Remove(category.Id);
+            categoryNameBuffer = string.Empty;
+            presetScroll = Vector2.zero;
+            mod.WriteSettings();
+        }
+
+        private void RenameCategory(EquipmentPresetCategory category)
+        {
+            if (category == null)
+                return;
+
+            string name = (editingCategoryNameBuffer ?? string.Empty).Trim();
+            if (name.Length == 0)
+            {
+                Messages.Message("분류 이름을 입력하세요.", MessageTypeDefOf.RejectInput, false);
+                return;
+            }
+
+            if (settings.Categories.Any(item => item.Id != category.Id
+                && string.Equals(item.Name, name, StringComparison.OrdinalIgnoreCase)))
+            {
+                Messages.Message("같은 이름의 분류가 이미 있습니다.", MessageTypeDefOf.RejectInput, false);
+                return;
+            }
+
+            category.Name = name;
+            selectedCategoryId = category.Id;
+            editingCategoryId = string.Empty;
+            editingCategoryNameBuffer = string.Empty;
+            mod.WriteSettings();
+        }
+
+        private void DrawPresetEditorPanel(Rect rect)
         {
             Widgets.DrawMenuSection(rect);
             EquipmentDefPreset preset = settings.GetPreset(selectedPresetId);
@@ -314,6 +401,31 @@ namespace Lilly.EquipmentDefPresetCreator.UI
             Rect titleRect = new Rect(inner.x, inner.y, inner.width, 25f);
             Widgets.Label(titleRect, "프리셋 편집: " + preset.Name);
             TooltipHandler.TipRegion(titleRect, "현재 프리셋의 장비 생성 설정을 편집합니다.");
+
+            Rect categoryRow = new Rect(inner.x, inner.y + 28f, inner.width, 23f);
+            const float categoryLabelWidth = 72f;
+            Widgets.Label(new Rect(categoryRow.x, categoryRow.y, categoryLabelWidth, categoryRow.height),
+                "소속 분류");
+            EquipmentPresetCategory currentCategory = settings.GetCategory(preset.CategoryId);
+            float categoryButtonWidth = Mathf.Clamp(inner.width * 0.34f, 170f, 260f);
+            Rect categoryButton = new Rect(categoryRow.x + categoryLabelWidth, categoryRow.y,
+                categoryButtonWidth, categoryRow.height);
+            string currentCategoryName = currentCategory?.Name ?? "분류 없음";
+            if (Widgets.ButtonText(categoryButton, currentCategoryName + " ▼"))
+            {
+                List<FloatMenuOption> categoryOptions = settings.Categories
+                    .OrderBy(item => item.Name, StringComparer.OrdinalIgnoreCase)
+                    .Select(category => new FloatMenuOption(category.Name,
+                        () => MovePresetToCategory(preset, category)))
+                    .ToList();
+                Find.WindowStack.Add(new FloatMenu(categoryOptions));
+            }
+            TooltipHandler.TipRegion(categoryButton,
+                "현재 프리셋이 속한 분류입니다. 다른 분류를 선택하면 프리셋을 이동합니다. "
+                + "프리셋 설정과 복제 대상은 변경되지 않습니다.");
+            Widgets.Label(new Rect(categoryButton.xMax + 8f, categoryRow.y,
+                Mathf.Max(80f, categoryRow.xMax - categoryButton.xMax - 8f), categoryRow.height),
+                "분류를 바꾸려면 버튼을 눌러 선택하세요.");
 
             List<PresetEditorTab> tabs = GetAvailablePresetEditorTabs(preset);
             if (!tabs.Contains(selectedEditorTab)) selectedEditorTab = PresetEditorTab.General;
@@ -329,7 +441,7 @@ namespace Lilly.EquipmentDefPresetCreator.UI
             const float tabRowGap = 3f;
             float tabBarHeight = 6f + tabRows * tabHeight
                 + (useTwoLineTabs ? (tabRows - 1) * tabRowGap : 0f);
-            Rect tabBar = new Rect(inner.x, inner.y + 29f, inner.width, tabBarHeight);
+            Rect tabBar = new Rect(inner.x, inner.y + 55f, inner.width, tabBarHeight);
             Widgets.DrawBoxSolidWithOutline(tabBar, new Color(0.075f, 0.085f, 0.10f, 1f), new Color(0.36f, 0.40f, 0.45f, 1f));
             float tabWidth = (tabBar.width - tabPadding * 2f - tabGap * (tabsPerRow - 1)) / tabsPerRow;
             for (int i = 0; i < tabs.Count; i++)
@@ -2836,16 +2948,66 @@ namespace Lilly.EquipmentDefPresetCreator.UI
                 return;
             }
 
-            EquipmentPresetCategory replacement = settings.Categories.First(x => x.Id != category.Id);
-            foreach (EquipmentDefPreset preset in settings.Presets.Where(x => x.CategoryId == category.Id))
+            EquipmentPresetCategory replacement = settings.Categories
+                .Where(item => item.Id != category.Id)
+                .OrderBy(item => item.Name, StringComparer.OrdinalIgnoreCase)
+                .First();
+            int movedPresetCount = settings.Presets.Count(item => item.CategoryId == category.Id);
+            Find.WindowStack.Add(Dialog_MessageBox.CreateConfirmation(
+                "'" + category.Name + "' 분류를 삭제할까요?\n"
+                + "소속 프리셋 " + movedPresetCount + "개는 '"
+                + replacement.Name + "' 분류로 이동합니다. 프리셋 설정과 복제 대상은 유지됩니다.",
+                () => DeleteCategoryConfirmed(category, replacement),
+                true,
+                "분류 삭제 확인"));
+        }
+
+        private void DeleteCategoryConfirmed(
+            EquipmentPresetCategory category,
+            EquipmentPresetCategory replacement)
+        {
+            if (category == null || replacement == null
+                || !settings.Categories.Contains(category)
+                || !settings.Categories.Contains(replacement)
+                || settings.Categories.Count <= 1)
+                return;
+
+            foreach (EquipmentDefPreset preset in settings.Presets.Where(item => item.CategoryId == category.Id))
                 preset.CategoryId = replacement.Id;
 
             settings.Categories.Remove(category);
-            selectedCategoryId = replacement.Id;
-            categoryRenameBuffer = replacement.Name;
-            selectedPresetId = settings.Presets.FirstOrDefault(x => x.CategoryId == selectedCategoryId)?.Id;
-            LoadSelectionForPreset(settings.GetPreset(selectedPresetId));
+            collapsedPresetCategories.Remove(category.Id);
+            if (selectedCategoryId == category.Id)
+                selectedCategoryId = replacement.Id;
+            if (editingCategoryId == category.Id)
+            {
+                editingCategoryId = string.Empty;
+                editingCategoryNameBuffer = string.Empty;
+            }
+            presetScroll = Vector2.zero;
             mod.WriteSettings();
+        }
+
+        private void MovePresetToCategory(
+            EquipmentDefPreset preset,
+            EquipmentPresetCategory category)
+        {
+            if (preset == null || category == null
+                || preset.CategoryId == category.Id
+                || !settings.Categories.Contains(category))
+                return;
+
+            SaveSelectionForPreset(preset);
+            SaveSourceScrollForCurrentCategory();
+            preset.CategoryId = category.Id;
+            selectedCategoryId = category.Id;
+            collapsedPresetCategories.Remove(category.Id);
+            presetScroll = Vector2.zero;
+            RestoreSourceScrollForCategory(category.Id);
+            mod.WriteSettings();
+            Messages.Message("'" + preset.Name + "' 프리셋을 '" + category.Name
+                + "' 분류로 이동했습니다. 프리셋의 장비 유형과 설정은 유지됩니다.",
+                MessageTypeDefOf.PositiveEvent, false);
         }
 
         private void CreatePreset()
