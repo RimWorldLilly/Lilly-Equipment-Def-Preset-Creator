@@ -1831,47 +1831,64 @@ namespace Lilly.EquipmentDefPresetCreator.UI
                 TooltipHandler.TipRegion(optionRect, descriptions[i] + "\nStatDefName: " + name);
             }
 
-            if (mode == EquipmentStatMode.SetValue)
+            if (mode == EquipmentStatMode.SetValue && entry == null)
             {
-                if (entry == null)
+                entry = new EquipmentStatOverride(name, defaultValue)
+                {
+                    Mode = EquipmentStatMode.SetValue,
+                    Enabled = true
+                };
+                entries.Add(entry);
+            }
+
+            string bufferKey = key + ":" + name;
+            if (!statNumericBuffers.TryGetValue(bufferKey, out string buffer))
+                buffer = (entry?.Value ?? defaultValue).ToString("0.###", CultureInfo.InvariantCulture);
+
+            float valueX = cell.x + modeAreaWidth + 3f;
+            Rect valueRect = new Rect(valueX, cell.y + 3f,
+                Mathf.Max(24f, cell.xMax - valueX - 2f), cell.height - 6f);
+
+            // Keep the numeric field editable in every mode, but visually dim it
+            // whenever the entered value is not currently applied to the clone.
+            Color previousGuiColor = GUI.color;
+            if (mode != EquipmentStatMode.SetValue)
+            {
+                const float inactiveTint = 0.48f;
+                GUI.color = new Color(
+                    previousGuiColor.r * inactiveTint,
+                    previousGuiColor.g * inactiveTint,
+                    previousGuiColor.b * inactiveTint,
+                    previousGuiColor.a);
+            }
+
+            GUI.SetNextControlName("LillyEquipmentDefPresetCreator_" + key + "_" + name);
+            string changed = Widgets.TextField(valueRect, buffer);
+            GUI.color = previousGuiColor;
+            statNumericBuffers[bufferKey] = changed;
+
+            if (float.TryParse(changed, NumberStyles.Float, CultureInfo.InvariantCulture, out float parsed)
+                && !float.IsNaN(parsed) && !float.IsInfinity(parsed))
+            {
+                if (entry == null && !string.Equals(changed, buffer, StringComparison.Ordinal))
                 {
                     entry = new EquipmentStatOverride(name, defaultValue)
                     {
-                        Mode = EquipmentStatMode.SetValue,
-                        Enabled = true
+                        Mode = mode,
+                        Enabled = mode == EquipmentStatMode.SetValue
                     };
                     entries.Add(entry);
                 }
 
-                string bufferKey = key + ":" + name;
-                if (!statNumericBuffers.TryGetValue(bufferKey, out string buffer))
-                    buffer = entry.Value.ToString("0.###", CultureInfo.InvariantCulture);
-
-                float valueX = cell.x + modeAreaWidth + 3f;
-                Rect valueRect = new Rect(valueX, cell.y + 3f,
-                    Mathf.Max(24f, cell.xMax - valueX - 2f), cell.height - 6f);
-                GUI.SetNextControlName("LillyEquipmentDefPresetCreator_" + key + "_" + name);
-                string changed = Widgets.TextField(valueRect, buffer);
-                statNumericBuffers[bufferKey] = changed;
-
-                if (float.TryParse(changed, NumberStyles.Float, CultureInfo.InvariantCulture, out float parsed)
-                    && !float.IsNaN(parsed) && !float.IsInfinity(parsed))
+                if (entry != null)
                     entry.Value = parsed;
             }
-            else
-            {
-                float valueX = cell.x + modeAreaWidth + 3f;
-                Rect stateRect = new Rect(valueX, cell.y + 3f,
-                    Mathf.Max(18f, cell.xMax - valueX - 2f), cell.height - 6f);
-                GameFont oldFont = Text.Font;
-                TextAnchor oldAnchor = Text.Anchor;
-                Text.Font = GameFont.Tiny;
-                Text.Anchor = TextAnchor.MiddleCenter;
-                Widgets.Label(stateRect, mode == EquipmentStatMode.RemoveOriginal ? "제거" : "유지");
-                Text.Anchor = oldAnchor;
-                Text.Font = oldFont;
-            }
 
+            TooltipHandler.TipRegion(valueRect,
+                mode == EquipmentStatMode.SetValue
+                    ? "현재 숫자 값이 복제 결과에 적용됩니다."
+                    : "숫자는 언제든 입력할 수 있지만 현재 모드에서는 복제 결과에 적용되지 않습니다. "
+                      + "값 지정 모드로 바꾸면 저장된 숫자가 적용됩니다.");
             TooltipHandler.TipRegion(wholeRow,
                 title + "\nStatDefName: " + name
                 + "\n가로 라디오 버튼으로 원본 유지 / 입력값 지정 / 원본 제거를 선택합니다.");
