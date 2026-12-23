@@ -21,6 +21,8 @@
 - 원본 장비 Def가 없으면 해당 대상의 생성을 건너뛰되 프리셋과 선택 이름을 보존한다. 로그와 실시간 적용 결과에 누락 원본 개수를 표시한다.
 - 원본 Def가 임시로 누락된 경우 이전에 등록된 생성 ThingDef/RecipeDef를 선택 해제로 오인해 비활성화하지 않는다. 실제 선택 해제 대상과 임시 누락 대상을 구분한다.
 - 원본 모드가 다시 활성화되면 별도 재선택 없이 저장된 선택과 설정으로 재생성·갱신 가능해야 한다.
+- `LoadSelectionForPreset`와 Clone Targets 템플릿 적용은 현재 DefDatabase에 없는 `SelectedSourceDefNames`를 필터링하거나 덮어쓰지 않는다. 선택 상태 컬렉션은 미등록 DefName도 문자열로 보존하며, 현재 확인 불가 항목은 UI에서 개수와 명시적 제거 동작을 제공한다.
+- 사용자가 `보존 대상 제거`를 확인한 경우에만 현재 설치되지 않았거나 프리셋 유형과 맞지 않는 선택 이름을 삭제한다. 검색 선택 해제는 현재 보이는 결과에만 적용하고 숨겨진 보존 이름을 건드리지 않는다.
 - StatDef, BodyPartGroupDef, ApparelLayerDef, ThingCategoryDef, StuffCategoryDef, 제작 재료 ThingDef, 작업대 ThingDef가 누락되어도 예외가 발생하지 않도록 `GetNamedSilentFail`로 확인한다. 적용할 수 없는 참조는 로그를 남기고 건너뛰며 설정 문자열을 삭제하지 않는다.
 - 스탯 누락이 있는 동안 `ClearOriginalStats`를 무조건 실행하지 않는다. 누락된 스탯을 다시 적용할 수 있을 때까지 원본 스탯을 유지한다.
 - 교체 모드의 ThingCategory/BodyPartGroup/작업대 항목이 모두 누락된 경우 원본 목록을 유지해 빈 목록으로 인한 잘못된 Def·레시피를 만들지 않는다. 의도적으로 저장된 빈 선택 목록은 기존 동작을 유지한다.

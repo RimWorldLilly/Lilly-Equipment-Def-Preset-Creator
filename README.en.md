@@ -20,7 +20,8 @@ One source equipment Def can be linked to multiple presets. Use different DefNam
 
 ## Temporarily removing and restoring source mods
 
-- If a source equipment mod is disabled and its saved `ThingDef` name cannot be resolved, only that clone target is skipped for the current apply. The saved `SelectedSourceDefNames` entry and all preset values (stats, tags, crafting, apparel, and weapon settings) are not deleted or reset.
+- If a source equipment mod is disabled and its saved `ThingDef` name cannot be resolved, only that clone target is skipped for the current apply. The saved `SelectedSourceDefNames` entry and all preset values (stats, tags, crafting, apparel, and weapon settings) are not deleted or reset. Opening the preset editor or applying a Clone Targets template also keeps unresolved source names instead of filtering them out.
+- The Clone Targets tab reports how many saved selections are currently unavailable because their source Def is not installed or does not match the preset's target type. They reappear when the source mod is restored or the preset target changes. They are removed from the saved list only after the user explicitly presses `보존 대상 제거` and confirms.
 - Other available clone targets continue to apply. If a clone Def and its recipes from an earlier runtime apply are still registered in the current game, a temporarily missing source does not cause those recipes to be disabled.
 - Re-enable the source mod and run `실시간 Def 적용` again. The stored target list and preset values are reused to create the missing clone or update its existing Def.
 - If referenced StatDefs, BodyPartGroupDefs, ApparelLayerDefs, ThingCategoryDefs, StuffCategoryDefs, crafting materials, or worktables are missing, only those references are skipped; their saved names remain in the preset. When no valid replacement remains, the generator keeps the source equipment's original list where practical instead of applying an invalid empty list.

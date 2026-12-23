@@ -2431,10 +2431,14 @@ namespace Lilly.EquipmentDefPresetCreator.UI
         {
             selectedSourceNames.Clear();
             if (preset?.SelectedSourceDefNames == null) return;
+
+            // Keep every saved DefName in the selection set, even when its source mod is
+            // currently disabled or the preset target type temporarily filters it out.
+            // The source picker only renders installed compatible Defs, but saving the
+            // selection must not erase unavailable names.
             foreach (string name in preset.SelectedSourceDefNames)
             {
-                ThingDef source = DefDatabase<ThingDef>.GetNamedSilentFail(name);
-                if (source != null && EquipmentDefGenerator.IsSupportedEquipment(source, preset.Target))
+                if (!string.IsNullOrWhiteSpace(name))
                     selectedSourceNames.Add(name);
             }
             SaveSelectionForPreset(preset);
@@ -2442,12 +2446,10 @@ namespace Lilly.EquipmentDefPresetCreator.UI
 
         private static List<string> FilterSelectionForPreset(IEnumerable<string> names, EquipmentDefPreset targetPreset)
         {
+            // Keep missing or currently incompatible names when pasting Clone Targets templates.
+            // They become selectable again when the source mod or preset target is restored.
             return (names ?? Enumerable.Empty<string>())
-                .Where(name =>
-                {
-                    ThingDef source = DefDatabase<ThingDef>.GetNamedSilentFail(name);
-                    return source != null && EquipmentDefGenerator.IsSupportedEquipment(source, targetPreset.Target);
-                })
+                .Where(name => !string.IsNullOrWhiteSpace(name))
                 .Distinct(StringComparer.Ordinal)
                 .OrderBy(name => name, StringComparer.Ordinal).ToList();
         }
@@ -2468,6 +2470,44 @@ namespace Lilly.EquipmentDefPresetCreator.UI
             }
 
             float y = titleRect.yMax + 3f;
+            List<string> unavailableSelectedNames = selectedSourceNames
+                .Where(name =>
+                {
+                    ThingDef source = DefDatabase<ThingDef>.GetNamedSilentFail(name);
+                    return source == null || !EquipmentDefGenerator.IsSupportedEquipment(source, preset.Target);
+                })
+                .OrderBy(name => name, StringComparer.Ordinal)
+                .ToList();
+            if (unavailableSelectedNames.Count > 0)
+            {
+                const float removeWidth = 112f;
+                Rect unavailableMessage = new Rect(inner.x, y,
+                    Mathf.Max(100f, inner.width - removeWidth - 5f), 36f);
+                Widgets.Label(unavailableMessage,
+                    "현재 확인할 수 없는 원본 " + unavailableSelectedNames.Count
+                    + "개를 보존 중입니다. 원본 모드 복구 또는 장비 유형 변경 시 다시 표시됩니다.");
+                Rect removeUnavailable = new Rect(unavailableMessage.xMax + 5f, y + 5f,
+                    removeWidth, 26f);
+                if (Widgets.ButtonText(removeUnavailable, "보존 대상 제거"))
+                {
+                    Find.WindowStack.Add(Dialog_MessageBox.CreateConfirmation(
+                        "현재 확인할 수 없는 원본 선택 " + unavailableSelectedNames.Count
+                        + "개를 이 프리셋에서 제거할까요?\n제거한 DefName은 저장된 복제 대상 목록에서도 삭제됩니다.",
+                        () =>
+                        {
+                            foreach (string defName in unavailableSelectedNames)
+                                selectedSourceNames.Remove(defName);
+                            SaveSelectionForPreset(preset);
+                            mod.WriteSettings();
+                        },
+                        true,
+                        "보존 대상 제거 확인"));
+                }
+                TooltipHandler.TipRegion(removeUnavailable,
+                    "현재 설치되지 않았거나 프리셋 유형과 맞지 않아 목록에 표시되지 않는 선택만 제거합니다.");
+                y += 39f;
+            }
+
             Rect searchRect = new Rect(inner.x, y, inner.width, 23f);
             sourceSearch = Widgets.TextField(searchRect, sourceSearch ?? "");
             TooltipHandler.TipRegion(searchRect, "표시 이름, DefName, 출처 모드 이름 또는 PackageId로 검색합니다.");
