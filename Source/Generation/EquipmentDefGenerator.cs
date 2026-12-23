@@ -702,7 +702,8 @@ namespace Lilly.EquipmentDefPresetCreator.Generation
                 AddUnique(clone.tradeTags, preset.TradeTags);
 
             var factors = new List<StatModifier>();
-            foreach (EquipmentStatOverride entry in preset.StatFactors.Where(x => x != null && x.Enabled))
+            foreach (EquipmentStatOverride entry in preset.StatFactors.Where(x => x != null
+                && x.Enabled && !string.IsNullOrWhiteSpace(x.StatDefName)))
             {
                 StatDef stat = DefDatabase<StatDef>.GetNamedSilentFail(entry.StatDefName);
                 if (stat != null)
@@ -727,7 +728,7 @@ namespace Lilly.EquipmentDefPresetCreator.Generation
                 return;
 
             foreach (EquipmentStatOverride entry in (entries ?? new List<EquipmentStatOverride>())
-                .Where(x => x != null && x.Enabled))
+                .Where(x => x != null && x.Enabled && !string.IsNullOrWhiteSpace(x.StatDefName)))
             {
                 StatDef stat = DefDatabase<StatDef>.GetNamedSilentFail(entry.StatDefName);
                 if (stat == null)
