@@ -175,7 +175,10 @@ namespace Lilly.EquipmentDefPresetCreator
                             + ", 레시피 신규 " + result.RecipeDefsCreated
                             + " / 갱신 " + result.RecipeDefsUpdated
                             + " / 비활성화 " + result.RecipeDefsDisabled
-                            + ". 기존 장비 Def의 완전 삭제는 게임 재시작 후 반영됩니다.",
+                            + ". 보류 원본 Def " + result.UnavailableSourceDefs
+                            + " / 건너뛴 누락 Def 참조 " + result.MissingDefReferences
+                            + ". 누락된 항목의 설정은 보존됩니다. 원본 모드 복구 후 다시 적용하세요. "
+                            + "기존 장비 Def의 완전 삭제는 게임 재시작 후 반영됩니다.",
                             MessageTypeDefOf.PositiveEvent, false);
                     });
             }
