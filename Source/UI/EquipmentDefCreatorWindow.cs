@@ -147,7 +147,7 @@ namespace Lilly.EquipmentDefPresetCreator.UI
             float gap = 8f;
             float categoryWidth = Mathf.Max(155f, rect.width * 0.17f);
             float presetWidth = Mathf.Max(105f, rect.width * 0.115f);
-            float listWidth = Mathf.Min(categoryWidth + presetWidth, rect.width * 0.42f);
+            float listWidth = Mathf.Max(120f, Mathf.Min((categoryWidth + presetWidth) * 0.5f, rect.width * 0.21f));
             Rect list = new Rect(rect.x, rect.y, listWidth, rect.height);
             Rect editor = new Rect(list.xMax + gap, rect.y, rect.xMax - list.xMax - gap, rect.height);
             DrawPresetListPanel(list);
@@ -1465,8 +1465,8 @@ namespace Lilly.EquipmentDefPresetCreator.UI
 
             const float gap = 3f;
             float unit = Mathf.Max(1f, (width - gap * 3f) / 9f);
-            float nameWidth = unit * 3f;
-            float valueWidth = unit * 2f;
+            float nameWidth = unit * 1.5f;
+            float valueWidth = (width - gap * 3f - nameWidth) / 3f;
             Rect baseHeader = new Rect(0f, y, valueWidth, 25f);
             Rect factorHeader = new Rect(valueWidth + gap, y, valueWidth, 25f);
             Rect offsetHeader = new Rect((valueWidth + gap) * 2f, y, valueWidth, 25f);
@@ -1742,7 +1742,7 @@ namespace Lilly.EquipmentDefPresetCreator.UI
             float valueWidth, float gap, ref float y)
         {
             float rowY = y;
-            const float rowHeight = 50f;
+            const float rowHeight = 30f;
             Rect wholeRow = new Rect(0f, rowY, width, rowHeight);
             float x = 0f;
             DrawPresetStatCell(wholeRow, new Rect(x, rowY, valueWidth, rowHeight), preset.StatBases, name, "Base", 0f, "Base");
@@ -1807,11 +1807,13 @@ namespace Lilly.EquipmentDefPresetCreator.UI
                 "원본 장비에서 이 StatDef 값만 제거합니다."
             };
 
-            float optionWidth = cell.width / 3f;
+            const float modeAreaRatio = 0.68f;
+            float modeAreaWidth = cell.width * modeAreaRatio;
+            float optionWidth = modeAreaWidth / 3f;
             for (int i = 0; i < modes.Length; i++)
             {
                 EquipmentStatMode optionMode = modes[i];
-                Rect optionRect = new Rect(cell.x + optionWidth * i, cell.y + 1f, optionWidth, 22f);
+                Rect optionRect = new Rect(cell.x + optionWidth * i, cell.y + 1f, optionWidth, cell.height - 2f);
                 if (DrawCompactStatModeRadio(optionRect, labels[i], mode == optionMode))
                 {
                     mode = optionMode;
@@ -1845,7 +1847,9 @@ namespace Lilly.EquipmentDefPresetCreator.UI
                 if (!statNumericBuffers.TryGetValue(bufferKey, out string buffer))
                     buffer = entry.Value.ToString("0.###", CultureInfo.InvariantCulture);
 
-                Rect valueRect = new Rect(cell.x + 4f, cell.y + 25f, Mathf.Max(25f, cell.width - 8f), 22f);
+                float valueX = cell.x + modeAreaWidth + 3f;
+                Rect valueRect = new Rect(valueX, cell.y + 3f,
+                    Mathf.Max(24f, cell.xMax - valueX - 2f), cell.height - 6f);
                 GUI.SetNextControlName("LillyEquipmentDefPresetCreator_" + key + "_" + name);
                 string changed = Widgets.TextField(valueRect, buffer);
                 statNumericBuffers[bufferKey] = changed;
@@ -1856,12 +1860,14 @@ namespace Lilly.EquipmentDefPresetCreator.UI
             }
             else
             {
-                Rect stateRect = new Rect(cell.x + 3f, cell.y + 25f, cell.width - 6f, 22f);
+                float valueX = cell.x + modeAreaWidth + 3f;
+                Rect stateRect = new Rect(valueX, cell.y + 3f,
+                    Mathf.Max(18f, cell.xMax - valueX - 2f), cell.height - 6f);
                 GameFont oldFont = Text.Font;
                 TextAnchor oldAnchor = Text.Anchor;
                 Text.Font = GameFont.Tiny;
                 Text.Anchor = TextAnchor.MiddleCenter;
-                Widgets.Label(stateRect, mode == EquipmentStatMode.RemoveOriginal ? "원본에서 제거" : "원본 값 유지");
+                Widgets.Label(stateRect, mode == EquipmentStatMode.RemoveOriginal ? "제거" : "유지");
                 Text.Anchor = oldAnchor;
                 Text.Font = oldFont;
             }
@@ -1940,19 +1946,25 @@ namespace Lilly.EquipmentDefPresetCreator.UI
         private static bool DrawCompactStatModeRadio(Rect rect, string label, bool chosen)
         {
             const float radioSize = 24f;
+            const float radioGap = 1f;
             Rect radioRect = new Rect(rect.x + 1f, rect.y + (rect.height - radioSize) * 0.5f,
                 radioSize, radioSize);
             bool clicked = Widgets.RadioButton(new Vector2(radioRect.x, radioRect.y), chosen);
 
-            Rect labelRect = new Rect(rect.x + 25f, rect.y,
-                Mathf.Max(0f, rect.width - 25f), rect.height);
+            float availableLabelWidth = Mathf.Max(0f, rect.width - radioSize - 2f - radioGap);
+            float labelWidth = availableLabelWidth * (2f / 3f);
+            Rect labelRect = new Rect(rect.x + radioSize + 2f + radioGap, rect.y,
+                labelWidth, rect.height);
             GameFont oldFont = Text.Font;
             TextAnchor oldAnchor = Text.Anchor;
+            bool oldWrap = Text.WordWrap;
             Text.Font = GameFont.Tiny;
             Text.Anchor = TextAnchor.MiddleLeft;
-            Widgets.Label(labelRect, label);
+            Text.WordWrap = false;
+            Widgets.Label(labelRect, Text.ClampTextWithEllipsis(labelRect, label));
             if (Widgets.ButtonInvisible(labelRect))
                 clicked = true;
+            Text.WordWrap = oldWrap;
             Text.Anchor = oldAnchor;
             Text.Font = oldFont;
             return clicked;
