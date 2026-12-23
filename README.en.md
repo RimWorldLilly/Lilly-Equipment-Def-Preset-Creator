@@ -18,6 +18,14 @@ The first release supports apparel ThingDefs identified by `ThingDef.IsApparel` 
 
 One source equipment Def can be linked to multiple presets. Use different DefName prefixes when making multiple variants from the same source.
 
+## Temporarily removing and restoring source mods
+
+- If a source equipment mod is disabled and its saved `ThingDef` name cannot be resolved, only that clone target is skipped for the current apply. The saved `SelectedSourceDefNames` entry and all preset values (stats, tags, crafting, apparel, and weapon settings) are not deleted or reset.
+- Other available clone targets continue to apply. If a clone Def and its recipes from an earlier runtime apply are still registered in the current game, a temporarily missing source does not cause those recipes to be disabled.
+- Re-enable the source mod and run `실시간 Def 적용` again. The stored target list and preset values are reused to create the missing clone or update its existing Def.
+- If referenced StatDefs, BodyPartGroupDefs, ApparelLayerDefs, ThingCategoryDefs, StuffCategoryDefs, crafting materials, or worktables are missing, only those references are skipped; their saved names remain in the preset. When no valid replacement remains, the generator keeps the source equipment's original list where practical instead of applying an invalid empty list.
+- **Important:** while the source equipment mod is absent, the generator cannot build a new clone Def from that missing source. If a save already contains instances of that generated equipment, loading and re-saving the affected save before restoring the source mod may produce missing-Def problems. Restore the source mod before loading that save. This handling preserves preset configuration and safely skips unavailable references; it does not replace the missing source Def itself.
+
 ## Presets
 
 - Create custom categories and any number of presets.
