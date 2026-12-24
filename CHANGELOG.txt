@@ -1,3 +1,6 @@
+v1.17.123
+- [빌드] GitHub Actions에서 컴파일한 DLL을 Assemblies 폴더에 커밋
+
 v1.17.122
 - [수정] 복제 대상 의류 아이콘을 RimWorld 기본 Widgets.ThingIcon 렌더러로 표시해 UI 아이콘 속성 누락 방지
 - [수정] 비교 Def 선택창에도 동일한 기본 아이콘 렌더링 적용
