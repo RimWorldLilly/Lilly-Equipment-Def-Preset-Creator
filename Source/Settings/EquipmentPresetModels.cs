@@ -136,6 +136,28 @@ namespace Lilly.EquipmentDefPresetCreator.Settings
         }
     }
 
+    public sealed class EquipmentCustomApparelLayerDefinition : IExposable
+    {
+        public string DefName;
+        public string Label;
+        public int DrawOrder;
+
+        public void EnsureDefaults()
+        {
+            DefName ??= string.Empty;
+            Label ??= DefName;
+        }
+
+        public void ExposeData()
+        {
+            Scribe_Values.Look(ref DefName, "defName", string.Empty);
+            Scribe_Values.Look(ref Label, "label", string.Empty);
+            Scribe_Values.Look(ref DrawOrder, "drawOrder", 0);
+            if (Scribe.mode == LoadSaveMode.PostLoadInit)
+                EnsureDefaults();
+        }
+    }
+
     public sealed class EquipmentApparelLayerDrawOrderOverride : IExposable
     {
         public string ApparelLayerDefName;

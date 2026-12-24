@@ -100,6 +100,7 @@ namespace Lilly.EquipmentDefPresetCreator.Generation
                 return result;
 
             settings.EnsureDefaults();
+            CustomApparelLayerManager.RegisterAll(settings.CustomApparelLayers, content);
             var usedHashes = new HashSet<ushort>(
                 DefDatabase<ThingDef>.AllDefsListForReading.Select(x => x.shortHash));
             var generatedDefs = new List<ThingDef>();

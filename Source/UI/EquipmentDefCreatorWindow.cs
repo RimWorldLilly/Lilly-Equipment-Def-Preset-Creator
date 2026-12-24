@@ -28,6 +28,11 @@ namespace Lilly.EquipmentDefPresetCreator.UI
         private readonly EquipmentDefPresetCreatorMod mod;
         private readonly EquipmentDefPresetSettings settings;
         private ThingDef comparisonDef;
+        private bool comparisonDefPickerOpen;
+        private string comparisonDefSearch = string.Empty;
+        private string selectedComparisonDefModKey = string.Empty;
+        private Vector2 comparisonDefModScroll;
+        private Vector2 comparisonDefTileScroll;
 
         private Vector2 categoryScroll;
         private Vector2 presetScroll;
@@ -53,7 +58,9 @@ namespace Lilly.EquipmentDefPresetCreator.UI
         private string apparelTagSearch = "";
         private string bodyPartGroupSearch = "";
         private string apparelLayerSearch = "";
-        private string apparelLayerManualInput = "";
+        private string apparelLayerCustomDefName = "Lilly_CustomLayer";
+        private string apparelLayerCustomLabel = "커스텀 레이어";
+        private string apparelLayerCustomDrawOrder = "0";
         private readonly Dictionary<string, string> apparelLayerDrawOrderBuffers =
             new Dictionary<string, string>(StringComparer.Ordinal);
         private string commonStatPresetName = "";
@@ -162,9 +169,11 @@ namespace Lilly.EquipmentDefPresetCreator.UI
 
             float x = controlsX;
             Rect comparisonButtonRect = new Rect(x, rect.y, comparisonButtonWidth, buttonHeight);
-            if (Widgets.ButtonText(comparisonButtonRect, "비교 Def 선택"))
-                OpenComparisonDefMenu();
-            TooltipHandler.TipRegion(comparisonButtonRect, "스탯 표에서 원본 값을 확인할 장비 Def를 선택합니다.");
+            if (Widgets.ButtonText(comparisonButtonRect,
+                comparisonDefPickerOpen ? "비교 Def 닫기" : "비교 Def 선택"))
+                comparisonDefPickerOpen = !comparisonDefPickerOpen;
+            TooltipHandler.TipRegion(comparisonButtonRect,
+                "스탯 표에서 원본 값을 확인할 장비 Def를 모드별 아이콘 목록에서 선택합니다.");
 
             x = comparisonButtonRect.xMax + gap;
             Rect comparisonLabelRect = new Rect(x, rect.y, comparisonLabelWidth, buttonHeight);
@@ -213,29 +222,168 @@ namespace Lilly.EquipmentDefPresetCreator.UI
             TooltipHandler.TipRegion(saveRect, "현재 프리셋의 모든 설정을 저장합니다.");
         }
 
-        private void OpenComparisonDefMenu()
+        private void DrawComparisonDefPicker(Rect rect)
         {
-            var options = new List<FloatMenuOption>
-            {
-                new FloatMenuOption("비교 Def 선택 해제", () => comparisonDef = null)
-            };
+            Widgets.DrawMenuSection(rect);
+            Rect inner = rect.ContractedBy(8f);
+            const float rowHeight = 24f;
+            const float gap = 6f;
+            float y = inner.y;
 
-            List<ThingDef> candidates = DefDatabase<ThingDef>.AllDefsListForReading
+            Rect titleRect = new Rect(inner.x, y, inner.width - 190f, rowHeight);
+            Widgets.Label(titleRect, "비교할 장비 Def 선택");
+            TooltipHandler.TipRegion(titleRect,
+                "복제 대상 탭과 같은 모드별 탐색 방식으로 비교할 의류·무기 Def를 선택합니다.");
+            Rect clearRect = new Rect(inner.xMax - 184f, y, 88f, rowHeight);
+            if (Widgets.ButtonText(clearRect, "선택 해제"))
+                comparisonDef = null;
+            TooltipHandler.TipRegion(clearRect, "현재 선택된 비교 Def를 해제합니다.");
+            Rect closeRect = new Rect(clearRect.xMax + gap, y, 90f, rowHeight);
+            if (Widgets.ButtonText(closeRect, "편집기로 돌아가기"))
+                comparisonDefPickerOpen = false;
+            y += rowHeight + 3f;
+
+            string currentComparison = comparisonDef == null
+                ? "현재 비교 Def: 선택 안 됨"
+                : "현재 비교 Def: " + comparisonDef.LabelCap + " [" + comparisonDef.defName + "]";
+            Rect currentRect = new Rect(inner.x, y, inner.width, 20f);
+            Widgets.Label(currentRect, Text.ClampTextWithEllipsis(currentRect, currentComparison));
+            y += 22f;
+
+            const float searchLabelWidth = 48f;
+            Widgets.Label(new Rect(inner.x, y, searchLabelWidth, rowHeight), "검색 :");
+            Rect searchRect = new Rect(inner.x + searchLabelWidth, y,
+                inner.width - searchLabelWidth, rowHeight);
+            comparisonDefSearch = Widgets.TextField(searchRect, comparisonDefSearch ?? string.Empty);
+            TooltipHandler.TipRegion(searchRect,
+                "표시 이름, DefName, 출처 모드 이름 또는 PackageId로 의류와 무기를 검색합니다.");
+            y += rowHeight + 5f;
+
+            string query = (comparisonDefSearch ?? string.Empty).Trim();
+            List<ThingDef> visible = DefDatabase<ThingDef>.AllDefsListForReading
                 .Where(def => def != null && (def.IsApparel || def.IsWeapon))
+                .Where(def => query.Length == 0
+                    || (def.label ?? string.Empty).IndexOf(query, StringComparison.OrdinalIgnoreCase) >= 0
+                    || def.defName.IndexOf(query, StringComparison.OrdinalIgnoreCase) >= 0
+                    || (def.modContentPack?.Name ?? string.Empty).IndexOf(query, StringComparison.OrdinalIgnoreCase) >= 0
+                    || (def.modContentPack?.PackageId ?? string.Empty).IndexOf(query, StringComparison.OrdinalIgnoreCase) >= 0)
                 .OrderBy(def => def.modContentPack?.Name ?? "Core", StringComparer.OrdinalIgnoreCase)
-                .ThenBy(def => def.LabelCap.ToString(), StringComparer.OrdinalIgnoreCase)
+                .ThenBy(def => def.label ?? def.defName, StringComparer.OrdinalIgnoreCase)
                 .ThenBy(def => def.defName, StringComparer.Ordinal)
                 .ToList();
+            List<SourceModGroup> groups = BuildSourceModGroups(visible);
 
-            foreach (ThingDef def in candidates)
+            if (!groups.Any(group => group.Key == selectedComparisonDefModKey))
             {
-                ThingDef candidate = def;
-                string modName = candidate.modContentPack?.Name ?? "Core";
-                string label = candidate.LabelCap.ToString() + " [" + candidate.defName + "] · " + modName;
-                options.Add(new FloatMenuOption(label, () => comparisonDef = candidate));
+                selectedComparisonDefModKey = groups.FirstOrDefault()?.Key ?? string.Empty;
+                comparisonDefModScroll = Vector2.zero;
+                comparisonDefTileScroll = Vector2.zero;
             }
 
-            Find.WindowStack.Add(new FloatMenu(options, "비교할 장비 Def 선택"));
+            const float panelGap = 6f;
+            float leftWidth = Mathf.Clamp(inner.width * 0.25f, 185f, 275f);
+            leftWidth = Mathf.Min(leftWidth, Mathf.Max(150f, inner.width * 0.40f));
+            Rect leftPane = new Rect(inner.x, y, leftWidth, inner.yMax - y - 22f);
+            Rect rightPane = new Rect(leftPane.xMax + panelGap, y,
+                inner.xMax - leftPane.xMax - panelGap, leftPane.height);
+            Widgets.DrawMenuSection(leftPane);
+            Widgets.DrawMenuSection(rightPane);
+
+            Rect leftTitle = new Rect(leftPane.x + 6f, leftPane.y + 4f, leftPane.width - 12f, 21f);
+            Widgets.Label(leftTitle, "출처 모드 (" + groups.Count + ")");
+            Rect leftList = new Rect(leftPane.x + 4f, leftTitle.yMax + 2f,
+                leftPane.width - 8f, leftPane.yMax - leftTitle.yMax - 10f);
+            Rect leftView = new Rect(0f, 0f, leftList.width - 16f,
+                Mathf.Max(leftList.height, groups.Count * 26f));
+            Widgets.BeginScrollView(leftList, ref comparisonDefModScroll, leftView);
+            float leftY = 0f;
+            foreach (SourceModGroup group in groups)
+            {
+                Rect row = new Rect(0f, leftY, leftView.width, 25f);
+                bool selectedGroup = group.Key == selectedComparisonDefModKey;
+                if (selectedGroup) Widgets.DrawHighlightSelected(row);
+                else if (Mouse.IsOver(row)) Widgets.DrawHighlight(row);
+                if (Widgets.ButtonInvisible(row))
+                {
+                    if (selectedComparisonDefModKey != group.Key)
+                    {
+                        selectedComparisonDefModKey = group.Key;
+                        comparisonDefTileScroll = Vector2.zero;
+                    }
+                }
+                Widgets.Label(new Rect(row.x + 5f, row.y + 2f, row.width - 10f, 21f),
+                    Text.ClampTextWithEllipsis(row, group.Label + " (" + group.Items.Count + ")"));
+                TooltipHandler.TipRegion(row, "출처 모드: " + group.Label
+                    + (string.IsNullOrWhiteSpace(group.PackageId) ? string.Empty : "\nPackageId: " + group.PackageId));
+                leftY += 26f;
+            }
+            Widgets.EndScrollView();
+
+            SourceModGroup activeGroup = groups.FirstOrDefault(group =>
+                group.Key == selectedComparisonDefModKey);
+            Rect rightTitle = new Rect(rightPane.x + 6f, rightPane.y + 4f,
+                rightPane.width - 12f, 21f);
+            Widgets.Label(rightTitle, activeGroup == null
+                ? "장비 목록"
+                : activeGroup.Label + " · " + activeGroup.Items.Count + "개");
+            Rect tileList = new Rect(rightPane.x + 4f, rightTitle.yMax + 2f,
+                rightPane.width - 8f, rightPane.yMax - rightTitle.yMax - 10f);
+
+            List<ThingDef> items = activeGroup?.Items ?? new List<ThingDef>();
+            const float tileStride = SourceTileSize + SourceTileGap;
+            int columns = Mathf.Max(1, Mathf.FloorToInt(
+                (tileList.width - 16f + SourceTileGap) / tileStride));
+            int rows = Mathf.CeilToInt(items.Count / (float)columns);
+            Rect tileView = new Rect(0f, 0f, Mathf.Max(0f, tileList.width - 16f),
+                Mathf.Max(tileList.height, rows * tileStride));
+            Widgets.BeginScrollView(tileList, ref comparisonDefTileScroll, tileView);
+            float top = comparisonDefTileScroll.y;
+            float bottom = comparisonDefTileScroll.y + tileList.height;
+            if (items.Count == 0)
+            {
+                Widgets.Label(new Rect(6f, 6f, tileView.width - 12f, 24f),
+                    query.Length == 0 ? "표시할 장비가 없습니다." : "검색 결과가 없습니다.");
+            }
+            else
+            {
+                int firstRow = Mathf.Clamp(Mathf.FloorToInt(top / tileStride), 0, Mathf.Max(0, rows - 1));
+                int lastRow = Mathf.Clamp(Mathf.CeilToInt(bottom / tileStride), 0, Mathf.Max(0, rows - 1));
+                int firstIndex = firstRow * columns;
+                int lastIndex = Mathf.Min(items.Count, (lastRow + 1) * columns);
+                for (int i = firstIndex; i < lastIndex; i++)
+                {
+                    ThingDef item = items[i];
+                    int column = i % columns;
+                    int row = i / columns;
+                    Rect tile = new Rect(column * tileStride, row * tileStride,
+                        SourceTileSize, SourceTileSize);
+                    bool selected = comparisonDef == item;
+                    Widgets.DrawBoxSolid(tile, selected
+                        ? new Color(0.18f, 0.42f, 0.62f, 0.48f)
+                        : new Color(0f, 0f, 0f, 0.18f));
+                    if (item.uiIcon != null)
+                        Widgets.DrawTextureFitted(tile, item.uiIcon, 1f);
+                    else
+                        Widgets.Label(tile, "?");
+                    if (selected) Widgets.DrawBox(tile, 2);
+                    if (Widgets.ButtonInvisible(tile))
+                    {
+                        comparisonDef = item;
+                        comparisonDefPickerOpen = false;
+                    }
+                    TooltipHandler.TipRegion(tile,
+                        (item.label ?? item.defName) + "\nDefName: " + item.defName
+                        + "\n출처 모드: " + (item.modContentPack?.Name ?? "Core")
+                        + (string.IsNullOrWhiteSpace(item.modContentPack?.PackageId)
+                            ? string.Empty : "\nPackageId: " + item.modContentPack.PackageId)
+                        + "\n클릭하여 스탯 비교 Def로 선택합니다.");
+                }
+            }
+            Widgets.EndScrollView();
+
+            Rect countRect = new Rect(inner.x, inner.yMax - 19f, inner.width, 18f);
+            Widgets.Label(countRect, "검색 결과 " + visible.Count
+                + "개 · 선택된 비교 Def " + (comparisonDef == null ? "없음" : comparisonDef.defName));
         }
 
         private void DrawPresetManager(Rect rect)
@@ -486,6 +634,12 @@ namespace Lilly.EquipmentDefPresetCreator.UI
         private void DrawPresetEditorPanel(Rect rect)
         {
             Widgets.DrawMenuSection(rect);
+            if (comparisonDefPickerOpen)
+            {
+                DrawComparisonDefPicker(rect.ContractedBy(8f));
+                return;
+            }
+
             EquipmentDefPreset preset = settings.GetPreset(selectedPresetId);
             if (preset == null)
             {
@@ -676,50 +830,7 @@ namespace Lilly.EquipmentDefPresetCreator.UI
                 ? "공통 스탯 템플릿 이름입니다. 스탯 탭의 전체 복사·붙여넣기·저장·불러오기에 사용합니다."
                 : "현재 탭 전체 설정 템플릿 이름입니다.");
 
-            Rect copyRect = new Rect(nameRect.xMax + gap, rect.y, buttonWidth, rect.height);
-            if (Widgets.ButtonText(copyRect, "탭 복사"))
-            {
-                if (isCommonStatsTab)
-                {
-                    CopyCommonStats(preset);
-                }
-                else
-                {
-                    if (tabType == PresetEditorTab.CloneTargets) SaveSelectionForPreset(preset);
-                    copiedTabPresetSnapshot = ClonePreset(preset);
-                    copiedTabPresetType = key;
-                    Messages.Message(PresetEditorTabLabel(tabType) + " 탭 설정을 임시 복사했습니다.", MessageTypeDefOf.PositiveEvent, false);
-                }
-            }
-            TooltipHandler.TipRegion(copyRect, isCommonStatsTab
-                ? "현재 프리셋의 공통 스탯(Base / Factor / Offset)을 임시 복사합니다."
-                : "현재 탭의 모든 설정을 임시 복사합니다.");
-
-            Rect pasteRect = new Rect(copyRect.xMax + gap, rect.y, buttonWidth, rect.height);
-            if (Widgets.ButtonText(pasteRect, "탭 붙여넣기"))
-            {
-                if (isCommonStatsTab)
-                {
-                    PasteCommonStats(preset);
-                }
-                else
-                {
-                    bool canPaste = copiedTabPresetSnapshot != null
-                        && string.Equals(copiedTabPresetType, key, StringComparison.Ordinal);
-                    if (!canPaste)
-                        Messages.Message("같은 종류의 탭을 먼저 복사해야 붙여넣을 수 있습니다.", MessageTypeDefOf.RejectInput, false);
-                    else
-                    {
-                        ApplyPresetTabSnapshot(copiedTabPresetSnapshot, preset, tabType);
-                        Messages.Message(PresetEditorTabLabel(tabType) + " 탭 설정을 붙여넣었습니다.", MessageTypeDefOf.PositiveEvent, false);
-                    }
-                }
-            }
-            TooltipHandler.TipRegion(pasteRect, isCommonStatsTab
-                ? "임시 복사한 공통 스탯을 현재 프리셋에 적용합니다."
-                : "같은 종류의 탭에서 복사한 전체 설정을 현재 프리셋에 적용합니다.");
-
-            Rect saveRect = new Rect(pasteRect.xMax + gap, rect.y, buttonWidth, rect.height);
+            Rect saveRect = new Rect(nameRect.xMax + gap, rect.y, buttonWidth, rect.height);
             if (Widgets.ButtonText(saveRect, "탭 저장"))
             {
                 if (isCommonStatsTab) SaveCommonStatPreset(preset);
@@ -738,6 +849,52 @@ namespace Lilly.EquipmentDefPresetCreator.UI
             TooltipHandler.TipRegion(loadRect, isCommonStatsTab
                 ? "저장된 공통 스탯 템플릿 또는 이전 버전의 스탯 탭 템플릿을 불러옵니다."
                 : "현재 탭 종류로 저장한 탭 전체 설정을 불러옵니다.");
+
+            Rect copyRect = new Rect(loadRect.xMax + gap, rect.y, buttonWidth, rect.height);
+            if (Widgets.ButtonText(copyRect, "탭 복사"))
+            {
+                if (isCommonStatsTab)
+                {
+                    CopyCommonStats(preset);
+                }
+                else
+                {
+                    if (tabType == PresetEditorTab.CloneTargets) SaveSelectionForPreset(preset);
+                    copiedTabPresetSnapshot = ClonePreset(preset);
+                    copiedTabPresetType = key;
+                    Messages.Message(PresetEditorTabLabel(tabType) + " 탭 설정을 임시 복사했습니다.",
+                        MessageTypeDefOf.PositiveEvent, false);
+                }
+            }
+            TooltipHandler.TipRegion(copyRect, isCommonStatsTab
+                ? "현재 프리셋의 공통 스탯(Base / Factor / Offset)을 임시 복사합니다."
+                : "현재 탭의 모든 설정을 임시 복사합니다.");
+
+            Rect pasteRect = new Rect(copyRect.xMax + gap, rect.y, buttonWidth, rect.height);
+            if (Widgets.ButtonText(pasteRect, "탭 붙여넣기"))
+            {
+                if (isCommonStatsTab)
+                {
+                    PasteCommonStats(preset);
+                }
+                else
+                {
+                    bool canPaste = copiedTabPresetSnapshot != null
+                        && string.Equals(copiedTabPresetType, key, StringComparison.Ordinal);
+                    if (!canPaste)
+                        Messages.Message("같은 종류의 탭을 먼저 복사해야 붙여넣을 수 있습니다.",
+                            MessageTypeDefOf.RejectInput, false);
+                    else
+                    {
+                        ApplyPresetTabSnapshot(copiedTabPresetSnapshot, preset, tabType);
+                        Messages.Message(PresetEditorTabLabel(tabType) + " 탭 설정을 붙여넣었습니다.",
+                            MessageTypeDefOf.PositiveEvent, false);
+                    }
+                }
+            }
+            TooltipHandler.TipRegion(pasteRect, isCommonStatsTab
+                ? "임시 복사한 공통 스탯을 현재 프리셋에 적용합니다."
+                : "같은 종류의 탭에서 복사한 전체 설정을 현재 프리셋에 적용합니다.");
         }
 
         private void SavePresetTabTemplate(EquipmentDefPreset preset, PresetEditorTab tabType)
@@ -915,8 +1072,12 @@ namespace Lilly.EquipmentDefPresetCreator.UI
             Section("Apparel Layers", width, ref y);
             Rect toggle = new Rect(0f, y, width, 24f);
             DrawCheckboxWithLabel(toggle, "Apparel Layers 교체", ref preset.ReplaceApparelLayers);
-            TooltipHandler.TipRegion(toggle, "켜면 등록된 ApparelLayerDef만 생성 의류에 적용합니다. 유효한 항목이 하나도 없으면 빈 레이어 목록을 만들지 않고 원본 레이어를 유지합니다.");
+            TooltipHandler.TipRegion(toggle,
+                "켜면 선택한 기존 레이어와 커스텀 레이어로 생성 의류의 레이어 목록을 교체합니다. "
+                + "유효한 항목이 하나도 없으면 원본 레이어를 유지합니다.");
             y += 26f;
+
+            DrawCustomApparelLayerCreation(preset, width, ref y);
 
             List<string> missingNames = (preset.ApparelLayerDefNames ?? new List<string>())
                 .Where(name => !string.IsNullOrWhiteSpace(name)
@@ -926,19 +1087,147 @@ namespace Lilly.EquipmentDefPresetCreator.UI
             {
                 Rect warningRect = new Rect(0f, y, width, 36f);
                 Widgets.Label(warningRect, "현재 등록된 ApparelLayerDef가 아닌 이름: "
-                    + string.Join(", ", missingNames)
-                    + "  (직접 추가는 새 Def를 만들지 않습니다.)");
+                    + string.Join(", ", missingNames));
                 TooltipHandler.TipRegion(warningRect,
-                    "아래 이름은 현재 DefDatabase<ApparelLayerDef>에서 찾을 수 없습니다. 해당 Def를 XML 등으로 먼저 등록해야 실제 장비에 적용됩니다.");
+                    "저장된 레이어 이름 중 현재 DefDatabase<ApparelLayerDef>에서 찾을 수 없는 항목입니다. "
+                    + "필요한 원본 모드가 활성화되거나 커스텀 레이어가 다시 등록되면 사용할 수 있습니다.");
                 y += 38f;
             }
 
-            DrawDefList("ApparelLayerDef", preset.ApparelLayerDefNames,
+            DrawDefList("기존 ApparelLayerDef 선택", preset.ApparelLayerDefNames,
                 DefDatabase<ApparelLayerDef>.AllDefsListForReading, ref apparelLayerSearch, width, ref y);
-            DrawManualDefNameEntry("기존 ApparelLayerDefName 직접 추가", preset.ApparelLayerDefNames,
-                ref apparelLayerManualInput, width, ref y,
-                defName => AddManualApparelLayerDrawOrderOverride(preset, defName));
             DrawManualApparelLayerDrawOrderSettings(preset, width, ref y);
+        }
+
+        private void DrawCustomApparelLayerCreation(
+            EquipmentDefPreset preset,
+            float width,
+            ref float y)
+        {
+            Section("커스텀 레이어 생성 · 모드 공용", width, ref y);
+            const float gap = 6f;
+            const float labelWidth = 58f;
+            const float rowHeight = 24f;
+            float halfWidth = (width - gap) * 0.5f;
+
+            Rect defLabel = new Rect(0f, y, labelWidth, rowHeight);
+            Widgets.Label(defLabel, "DefName");
+            Rect defField = new Rect(defLabel.xMax + gap, y,
+                Mathf.Max(100f, halfWidth - labelWidth - gap), rowHeight);
+            apparelLayerCustomDefName = Widgets.TextField(defField,
+                apparelLayerCustomDefName ?? string.Empty);
+            TooltipHandler.TipRegion(defField,
+                "게임 전체에서 고유해야 하는 새 ApparelLayerDef의 DefName입니다. 영문자로 시작하는 영문자·숫자·밑줄만 허용합니다.");
+
+            Rect labelNameLabel = new Rect(halfWidth + gap, y, labelWidth, rowHeight);
+            Widgets.Label(labelNameLabel, "표시 이름");
+            Rect labelNameField = new Rect(labelNameLabel.xMax + gap, y,
+                width - labelNameLabel.xMax - gap, rowHeight);
+            apparelLayerCustomLabel = Widgets.TextField(labelNameField,
+                apparelLayerCustomLabel ?? string.Empty);
+            TooltipHandler.TipRegion(labelNameField, "게임 내 목록과 툴팁에 표시할 커스텀 레이어 이름입니다.");
+            y += rowHeight + 3f;
+
+            const float priorityLabelWidth = 92f;
+            const float priorityFieldWidth = 82f;
+            const float buttonWidth = 132f;
+            Widgets.Label(new Rect(0f, y, priorityLabelWidth, rowHeight), "기본 우선순위");
+            Rect priorityField = new Rect(priorityLabelWidth + gap, y, priorityFieldWidth, rowHeight);
+            apparelLayerCustomDrawOrder = Widgets.TextField(priorityField,
+                apparelLayerCustomDrawOrder ?? "0");
+            TooltipHandler.TipRegion(priorityField,
+                "새 ApparelLayerDef의 기본 drawOrder입니다. 생성 후에도 각 프리셋에서 개별 우선순위를 재정의할 수 있습니다.");
+
+            Rect addButton = new Rect(width - buttonWidth, y, buttonWidth, rowHeight);
+            if (Widgets.ButtonText(addButton, "+ 커스텀 레이어 추가"))
+                CreateCustomApparelLayer(preset);
+            TooltipHandler.TipRegion(addButton,
+                "새 ApparelLayerDef를 런타임 DefDatabase에 등록하고 현재 프리셋의 선택 목록과 우선순위 설정에 추가합니다.");
+            y += rowHeight + 3f;
+
+            Rect noteRect = new Rect(0f, y, width, 30f);
+            Widgets.Label(noteRect,
+                "커스텀 Def는 모드 설정에 공용 저장되어 모든 프리셋에서 사용할 수 있습니다. "
+                + "현재 프리셋의 선택과 우선순위는 별도로 저장됩니다.");
+            TooltipHandler.TipRegion(noteRect,
+                "런타임 등록된 커스텀 레이어는 게임 재시작 후에도 설정에서 다시 등록됩니다. "
+                + "실제 생성 의류에 적용하려면 Apparel Layers 교체를 켜야 합니다.");
+            y += 32f;
+        }
+
+        private void CreateCustomApparelLayer(EquipmentDefPreset preset)
+        {
+            if (preset == null)
+                return;
+
+            string defName = (apparelLayerCustomDefName ?? string.Empty).Trim();
+            string label = (apparelLayerCustomLabel ?? string.Empty).Trim();
+            if (!CustomApparelLayerManager.IsValidDefName(defName))
+            {
+                Messages.Message(
+                    "DefName은 영문자로 시작하고 영문자·숫자·밑줄만 사용할 수 있습니다.",
+                    MessageTypeDefOf.RejectInput, false);
+                return;
+            }
+            if (label.Length == 0)
+            {
+                Messages.Message("커스텀 레이어 표시 이름을 입력하세요.",
+                    MessageTypeDefOf.RejectInput, false);
+                return;
+            }
+            if (!int.TryParse(apparelLayerCustomDrawOrder,
+                NumberStyles.Integer, CultureInfo.InvariantCulture, out int drawOrder))
+            {
+                Messages.Message("기본 우선순위는 정수로 입력하세요.",
+                    MessageTypeDefOf.RejectInput, false);
+                return;
+            }
+            if (settings.CustomApparelLayers.Any(entry => entry != null
+                && string.Equals(entry.DefName, defName, StringComparison.Ordinal)))
+            {
+                Messages.Message("이미 모드 공용 커스텀 레이어에 등록된 DefName입니다: " + defName,
+                    MessageTypeDefOf.RejectInput, false);
+                return;
+            }
+
+            var definition = new EquipmentCustomApparelLayerDefinition
+            {
+                DefName = defName,
+                Label = label,
+                DrawOrder = drawOrder
+            };
+            if (!CustomApparelLayerManager.TryRegister(definition, mod.Content,
+                out _, out string error))
+            {
+                Messages.Message("커스텀 레이어를 등록하지 못했습니다: " + error,
+                    MessageTypeDefOf.RejectInput, false);
+                return;
+            }
+
+            settings.CustomApparelLayers.Add(definition);
+            preset.ApparelLayerDefNames ??= new List<string>();
+            if (!preset.ApparelLayerDefNames.Contains(defName))
+                preset.ApparelLayerDefNames.Add(defName);
+            AddManualApparelLayerDrawOrderOverride(preset, defName);
+            apparelLayerDrawOrderBuffers.Remove((preset.Id ?? string.Empty) + ":" + defName);
+            mod.WriteSettings();
+
+            Messages.Message(
+                "커스텀 레이어를 등록하고 현재 프리셋에 추가했습니다: " + label
+                + " [" + defName + "]"
+                + (preset.ReplaceApparelLayers
+                    ? string.Empty
+                    : " · 실제 적용하려면 Apparel Layers 교체를 켜세요."),
+                MessageTypeDefOf.PositiveEvent, false);
+
+            int nextIndex = 1;
+            while (settings.CustomApparelLayers.Any(entry => entry != null
+                && string.Equals(entry.DefName, "Lilly_CustomLayer_" + nextIndex,
+                    StringComparison.Ordinal)))
+                nextIndex++;
+            apparelLayerCustomDefName = "Lilly_CustomLayer_" + nextIndex;
+            apparelLayerCustomLabel = "커스텀 레이어 " + nextIndex;
+            apparelLayerCustomDrawOrder = drawOrder.ToString(CultureInfo.InvariantCulture);
         }
 
         private static void AddManualApparelLayerDrawOrderOverride(
@@ -978,7 +1267,7 @@ namespace Lilly.EquipmentDefPresetCreator.UI
             if (overrides.Count == 0)
                 return;
 
-            Section("수동 추가 레이어 보이기 우선순위", width, ref y);
+            Section("레이어별 보이기 우선순위", width, ref y);
             foreach (EquipmentApparelLayerDrawOrderOverride entry in overrides)
             {
                 ApparelLayerDef layer = DefDatabase<ApparelLayerDef>.GetNamedSilentFail(entry.ApparelLayerDefName);
@@ -998,7 +1287,7 @@ namespace Lilly.EquipmentDefPresetCreator.UI
                 Rect labelRect = new Rect(0f, y, labelWidth, rowHeight);
                 Widgets.Label(labelRect, Text.ClampTextWithEllipsis(labelRect, label));
                 TooltipHandler.TipRegion(labelRect,
-                    "수동 추가한 기존 ApparelLayerDef입니다. DefName은 변경하지 않습니다.");
+                    "이 프리셋에 선택된 레이어입니다. DefName과 전역 drawOrder는 변경하지 않습니다.");
 
                 float x = labelRect.xMax + gap;
                 Rect originalRect = new Rect(x, y, originalLabelWidth, rowHeight);

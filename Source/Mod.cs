@@ -228,6 +228,7 @@ namespace Lilly.EquipmentDefPresetCreator
                     EquipmentSettingsBackupManager.Load(selectedSettingsBackup);
                 Settings.ReplaceWith(loaded);
                 Settings.EnsureDefaults();
+                CustomApparelLayerManager.RegisterAll(Settings.CustomApparelLayers, Content);
                 WriteSettings();
                 settingsBackupName = selectedSettingsBackup;
                 Messages.Message("전체 설정을 불러왔습니다: " + selectedSettingsBackup

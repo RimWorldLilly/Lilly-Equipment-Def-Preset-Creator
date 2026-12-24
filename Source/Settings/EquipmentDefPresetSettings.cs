@@ -16,6 +16,8 @@ namespace Lilly.EquipmentDefPresetCreator.Settings
         public List<EquipmentCommonStatPreset> CommonStatPresets = new List<EquipmentCommonStatPreset>();
         public List<EquipmentOptionListPreset> OptionListPresets = new List<EquipmentOptionListPreset>();
         public List<EquipmentPresetTabPreset> PresetTabPresets = new List<EquipmentPresetTabPreset>();
+        public List<EquipmentCustomApparelLayerDefinition> CustomApparelLayers =
+            new List<EquipmentCustomApparelLayerDefinition>();
 
         public override void ExposeData()
         {
@@ -29,6 +31,7 @@ namespace Lilly.EquipmentDefPresetCreator.Settings
             Scribe_Collections.Look(ref CommonStatPresets, "commonStatPresets", LookMode.Deep);
             Scribe_Collections.Look(ref OptionListPresets, "optionListPresets", LookMode.Deep);
             Scribe_Collections.Look(ref PresetTabPresets, "presetTabPresets", LookMode.Deep);
+            Scribe_Collections.Look(ref CustomApparelLayers, "customApparelLayers", LookMode.Deep);
             if (Scribe.mode == LoadSaveMode.PostLoadInit)
                 EnsureDefaults();
         }
@@ -52,6 +55,13 @@ namespace Lilly.EquipmentDefPresetCreator.Settings
             PresetTabPresets.RemoveAll(item => item == null || item.Snapshot == null
                 || string.IsNullOrWhiteSpace(item.TabType));
             foreach (EquipmentPresetTabPreset item in PresetTabPresets) item.EnsureDefaults();
+            CustomApparelLayers ??= new List<EquipmentCustomApparelLayerDefinition>();
+            CustomApparelLayers.RemoveAll(item => item == null);
+            foreach (EquipmentCustomApparelLayerDefinition item in CustomApparelLayers) item.EnsureDefaults();
+            CustomApparelLayers = CustomApparelLayers
+                .Where(item => !string.IsNullOrWhiteSpace(item.DefName))
+                .GroupBy(item => item.DefName, StringComparer.Ordinal)
+                .Select(group => group.First()).ToList();
 
             // Split legacy Apparel and CraftingOptions templates without discarding existing settings.
             foreach (EquipmentPresetTabPreset legacy in PresetTabPresets.Where(item => item.TabType == "Apparel").ToList())
@@ -176,6 +186,7 @@ namespace Lilly.EquipmentDefPresetCreator.Settings
             CommonStatPresets = source.CommonStatPresets ?? new List<EquipmentCommonStatPreset>();
             OptionListPresets = source.OptionListPresets ?? new List<EquipmentOptionListPreset>();
             PresetTabPresets = source.PresetTabPresets ?? new List<EquipmentPresetTabPreset>();
+            CustomApparelLayers = source.CustomApparelLayers ?? new List<EquipmentCustomApparelLayerDefinition>();
         }
 
         public EquipmentDefPreset GetPreset(string id)

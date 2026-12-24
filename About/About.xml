@@ -20,12 +20,13 @@
     <li>brrainz.harmony</li>
   </loadAfter>
   <description><![CDATA[
-RimWorld 1.7 장비 ThingDef 프리셋 제작 도구입니다. 의류와 무기의 설정 프리셋을 독립적으로 관리하고 여러 원본 장비에 재사용해 별도 Def를 생성합니다.
+RimWorld 1.7 장비 ThingDef 프리셋 제작 도구입니다. 의류와 무기의 설정 프리셋을 독립적으로 관리하고 여러 원본 장비에 재사용해 별도 Def를 생성합니다. 커스텀 ApparelLayerDef를 생성해 모든 프리셋에서 공유하고 프리셋별 우선순위를 설정할 수 있습니다.
 
-A RimWorld 1.7 equipment Def preset creator. Manage reusable apparel and weapon presets, then apply them to selected source equipment to register independent cloned ThingDefs.
+A RimWorld 1.7 equipment Def preset creator. Manage reusable apparel and weapon presets, create shared custom ApparelLayerDefs, and configure preset-specific layer priority.
 
-한국어 설명서: https://github.com/RimWorldLilly/Lilly-Equipment-Def-Preset-Creator/blob/main/README.ko.md
+More details: https://github.com/RimWorldLilly/Lilly-Equipment-Def-Preset-Creator/blob/main/README.ko.md
+Source code: https://github.com/RimWorldLilly/Lilly-Equipment-Def-Preset-Creator/tree/main/Source
 English guide: https://github.com/RimWorldLilly/Lilly-Equipment-Def-Preset-Creator/blob/main/README.en.md
 ]]></description>
-  <modVersion IgnoreIfNoMatchingField="True">1.16.117</modVersion>
+  <modVersion IgnoreIfNoMatchingField="True">1.17.118</modVersion>
 </ModMetaData>
