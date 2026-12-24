@@ -1256,6 +1256,31 @@ namespace Lilly.EquipmentDefPresetCreator.UI
             float width,
             ref float y)
         {
+            preset.ManualApparelLayerDrawOrderOverrides ??=
+                new List<EquipmentApparelLayerDrawOrderOverride>();
+            bool addedCustomPriority = false;
+            foreach (EquipmentCustomApparelLayerDefinition definition in
+                settings.CustomApparelLayers ?? new List<EquipmentCustomApparelLayerDefinition>())
+            {
+                if (definition == null
+                    || !(preset.ApparelLayerDefNames ?? new List<string>())
+                        .Contains(definition.DefName)
+                    || preset.ManualApparelLayerDrawOrderOverrides.Any(entry => entry != null
+                        && string.Equals(entry.ApparelLayerDefName, definition.DefName, StringComparison.Ordinal)))
+                    continue;
+
+                ApparelLayerDef customLayer =
+                    DefDatabase<ApparelLayerDef>.GetNamedSilentFail(definition.DefName);
+                if (customLayer == null || customLayer.modContentPack != mod.Content)
+                    continue;
+
+                preset.ManualApparelLayerDrawOrderOverrides.Add(
+                    new EquipmentApparelLayerDrawOrderOverride(definition.DefName, customLayer.drawOrder));
+                addedCustomPriority = true;
+            }
+            if (addedCustomPriority)
+                mod.WriteSettings();
+
             List<EquipmentApparelLayerDrawOrderOverride> overrides =
                 (preset.ManualApparelLayerDrawOrderOverrides
                     ?? new List<EquipmentApparelLayerDrawOrderOverride>())
