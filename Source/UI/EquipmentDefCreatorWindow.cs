@@ -361,10 +361,7 @@ namespace Lilly.EquipmentDefPresetCreator.UI
                     Widgets.DrawBoxSolid(tile, selected
                         ? new Color(0.18f, 0.42f, 0.62f, 0.48f)
                         : new Color(0f, 0f, 0f, 0.18f));
-                    if (item.uiIcon != null)
-                        Widgets.DrawTextureFitted(tile, item.uiIcon, 1f);
-                    else
-                        Widgets.Label(tile, "?");
+                    Widgets.ThingIcon(tile, item, null, null, 1f, null, null, 1f);
                     if (selected) Widgets.DrawBox(tile, 2);
                     if (Widgets.ButtonInvisible(tile))
                     {
@@ -3546,8 +3543,7 @@ namespace Lilly.EquipmentDefPresetCreator.UI
                             Widgets.DrawBoxSolid(tile, selected
                                 ? new Color(0.18f, 0.42f, 0.62f, 0.42f)
                                 : new Color(0f, 0f, 0f, 0.18f));
-                            if (source.uiIcon != null) Widgets.DrawTextureFitted(tile, source.uiIcon, 1f);
-                            else Widgets.Label(tile, "?");
+                            Widgets.ThingIcon(tile, source, null, null, 1f, null, null, 1f);
                             if (selected) Widgets.DrawBox(tile, 2);
 
                             if (Widgets.ButtonInvisible(tile))
