@@ -136,6 +136,33 @@ namespace Lilly.EquipmentDefPresetCreator.Settings
         }
     }
 
+    public sealed class EquipmentApparelLayerDrawOrderOverride : IExposable
+    {
+        public string ApparelLayerDefName;
+        public int DrawOrder;
+
+        public EquipmentApparelLayerDrawOrderOverride() { }
+
+        public EquipmentApparelLayerDrawOrderOverride(string apparelLayerDefName, int drawOrder)
+        {
+            ApparelLayerDefName = apparelLayerDefName;
+            DrawOrder = drawOrder;
+        }
+
+        public void EnsureDefaults()
+        {
+            ApparelLayerDefName ??= string.Empty;
+        }
+
+        public void ExposeData()
+        {
+            Scribe_Values.Look(ref ApparelLayerDefName, "apparelLayerDefName");
+            Scribe_Values.Look(ref DrawOrder, "drawOrder", 0);
+            if (Scribe.mode == LoadSaveMode.PostLoadInit)
+                EnsureDefaults();
+        }
+    }
+
     public sealed class EquipmentDefPreset : IExposable
     {
         public string Id;
@@ -183,6 +210,8 @@ namespace Lilly.EquipmentDefPresetCreator.Settings
         public List<string> BodyPartGroupDefNames = new List<string>();
         public bool ReplaceApparelLayers;
         public List<string> ApparelLayerDefNames = new List<string>();
+        public List<EquipmentApparelLayerDrawOrderOverride> ManualApparelLayerDrawOrderOverrides =
+            new List<EquipmentApparelLayerDrawOrderOverride>();
 
         public bool OverrideMeleePower;
         public float MeleePower = 1f;
@@ -232,6 +261,9 @@ namespace Lilly.EquipmentDefPresetCreator.Settings
             ApparelTags ??= new List<string>();
             BodyPartGroupDefNames ??= new List<string>();
             ApparelLayerDefNames ??= new List<string>();
+            ManualApparelLayerDrawOrderOverrides ??= new List<EquipmentApparelLayerDrawOrderOverride>();
+            foreach (EquipmentApparelLayerDrawOrderOverride entry in ManualApparelLayerDrawOrderOverrides)
+                entry?.EnsureDefaults();
             ThingCategoryDefNames ??= new List<string>();
             if (UseLillyEquipmentPresetCategory)
                 OverrideThingCategories = false;
@@ -307,6 +339,8 @@ namespace Lilly.EquipmentDefPresetCreator.Settings
             Scribe_Collections.Look(ref BodyPartGroupDefNames, "bodyPartGroupDefNames", LookMode.Value);
             Scribe_Values.Look(ref ReplaceApparelLayers, "replaceApparelLayers", false);
             Scribe_Collections.Look(ref ApparelLayerDefNames, "apparelLayerDefNames", LookMode.Value);
+            Scribe_Collections.Look(ref ManualApparelLayerDrawOrderOverrides,
+                "manualApparelLayerDrawOrderOverrides", LookMode.Deep);
             Scribe_Values.Look(ref OverrideMeleePower, "overrideMeleePower", false);
             Scribe_Values.Look(ref MeleePower, "meleePower", 1f);
             Scribe_Values.Look(ref OverrideMeleeArmorPenetration, "overrideMeleeArmorPenetration", false);

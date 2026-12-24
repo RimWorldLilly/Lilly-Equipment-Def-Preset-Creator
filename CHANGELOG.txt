@@ -1,3 +1,9 @@
+v1.16.116
+- [추가] 수동 입력한 ApparelLayerDef별 표시 우선순위를 프리셋에 저장하고 편집 가능하게 추가
+- [수정] 기존 ApparelLayerDef의 DefName/ID와 전역 drawOrder는 유지하고 생성 의류의 착용 정렬에만 프리셋 우선순위를 적용
+- [추가] 수동 레이어 우선순위를 프리셋 복제 및 Apparel Layers 탭 템플릿 복사·붙여넣기·저장·불러오기에 포함
+- [문서] 수동 레이어 표시 우선순위의 적용 범위와 원본 Def 보존 규칙 기록
+
 v1.15.115
 - [빌드] GitHub Actions에서 컴파일한 DLL을 Assemblies 폴더에 커밋
 

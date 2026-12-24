@@ -873,9 +873,46 @@ namespace Lilly.EquipmentDefPresetCreator.Generation
                 }
             }
 
+            ApplyManualApparelLayerDrawOrder(clone, preset);
+
             if (ApparelInterferenceCache != null)
                 ApparelInterferenceCache.SetValue(clone.apparel, null);
             clone.apparel.PostLoadSpecial(clone);
+        }
+
+        private static void ApplyManualApparelLayerDrawOrder(
+            ThingDef clone,
+            EquipmentDefPreset preset)
+        {
+            if (clone == null || preset == null)
+                return;
+            if (clone.modExtensions == null)
+                clone.modExtensions = new List<DefModExtension>();
+
+            clone.modExtensions.RemoveAll(extension =>
+                extension is EquipmentApparelLayerDrawOrderExtension);
+
+            if (clone.apparel == null || !preset.ReplaceApparelLayers)
+                return;
+
+            ApparelLayerDef lastLayer = clone.apparel.LastLayer;
+            if (lastLayer == null
+                || !(preset.ApparelLayerDefNames ?? new List<string>()).Contains(lastLayer.defName))
+                return;
+
+            EquipmentApparelLayerDrawOrderOverride priority =
+                (preset.ManualApparelLayerDrawOrderOverrides
+                    ?? new List<EquipmentApparelLayerDrawOrderOverride>())
+                .LastOrDefault(entry => entry != null
+                    && string.Equals(entry.ApparelLayerDefName, lastLayer.defName, StringComparison.Ordinal));
+            if (priority == null)
+                return;
+
+            clone.modExtensions.Add(new EquipmentApparelLayerDrawOrderExtension
+            {
+                ApparelLayerDefName = lastLayer.defName,
+                DrawOrder = priority.DrawOrder
+            });
         }
 
         private static void ApplyWeaponSettings(ThingDef clone, EquipmentDefPreset preset)

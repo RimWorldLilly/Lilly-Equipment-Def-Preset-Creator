@@ -54,6 +54,8 @@ namespace Lilly.EquipmentDefPresetCreator.UI
         private string bodyPartGroupSearch = "";
         private string apparelLayerSearch = "";
         private string apparelLayerManualInput = "";
+        private readonly Dictionary<string, string> apparelLayerDrawOrderBuffers =
+            new Dictionary<string, string>(StringComparer.Ordinal);
         private string commonStatPresetName = "";
         private string copiedOptionListType;
         private List<string> copiedOptionListValues = new List<string>();
@@ -817,6 +819,9 @@ namespace Lilly.EquipmentDefPresetCreator.UI
                 case PresetEditorTab.ApparelLayers:
                     target.ReplaceApparelLayers = source.ReplaceApparelLayers;
                     target.ApparelLayerDefNames = new List<string>(source.ApparelLayerDefNames ?? new List<string>());
+                    target.ManualApparelLayerDrawOrderOverrides =
+                        CloneApparelLayerDrawOrderOverrides(source.ManualApparelLayerDrawOrderOverrides);
+                    apparelLayerDrawOrderBuffers.Clear();
                     break;
                 case PresetEditorTab.Weapon:
                     target.OverrideMeleePower = source.OverrideMeleePower; target.MeleePower = source.MeleePower;
@@ -931,7 +936,104 @@ namespace Lilly.EquipmentDefPresetCreator.UI
             DrawDefList("ApparelLayerDef", preset.ApparelLayerDefNames,
                 DefDatabase<ApparelLayerDef>.AllDefsListForReading, ref apparelLayerSearch, width, ref y);
             DrawManualDefNameEntry("기존 ApparelLayerDefName 직접 추가", preset.ApparelLayerDefNames,
-                ref apparelLayerManualInput, width, ref y);
+                ref apparelLayerManualInput, width, ref y,
+                defName => AddManualApparelLayerDrawOrderOverride(preset, defName));
+            DrawManualApparelLayerDrawOrderSettings(preset, width, ref y);
+        }
+
+        private static void AddManualApparelLayerDrawOrderOverride(
+            EquipmentDefPreset preset,
+            string apparelLayerDefName)
+        {
+            if (preset == null || string.IsNullOrWhiteSpace(apparelLayerDefName))
+                return;
+
+            preset.ManualApparelLayerDrawOrderOverrides ??=
+                new List<EquipmentApparelLayerDrawOrderOverride>();
+            if (preset.ManualApparelLayerDrawOrderOverrides.Any(entry => entry != null
+                && string.Equals(entry.ApparelLayerDefName, apparelLayerDefName, StringComparison.Ordinal)))
+                return;
+
+            ApparelLayerDef layer = DefDatabase<ApparelLayerDef>.GetNamedSilentFail(apparelLayerDefName);
+            if (layer != null)
+            {
+                preset.ManualApparelLayerDrawOrderOverrides.Add(
+                    new EquipmentApparelLayerDrawOrderOverride(apparelLayerDefName, layer.drawOrder));
+            }
+        }
+
+        private void DrawManualApparelLayerDrawOrderSettings(
+            EquipmentDefPreset preset,
+            float width,
+            ref float y)
+        {
+            List<EquipmentApparelLayerDrawOrderOverride> overrides =
+                (preset.ManualApparelLayerDrawOrderOverrides
+                    ?? new List<EquipmentApparelLayerDrawOrderOverride>())
+                .Where(entry => entry != null
+                    && !string.IsNullOrWhiteSpace(entry.ApparelLayerDefName)
+                    && (preset.ApparelLayerDefNames ?? new List<string>())
+                        .Contains(entry.ApparelLayerDefName))
+                .ToList();
+            if (overrides.Count == 0)
+                return;
+
+            Section("수동 추가 레이어 보이기 우선순위", width, ref y);
+            foreach (EquipmentApparelLayerDrawOrderOverride entry in overrides)
+            {
+                ApparelLayerDef layer = DefDatabase<ApparelLayerDef>.GetNamedSilentFail(entry.ApparelLayerDefName);
+                string label = layer == null
+                    ? entry.ApparelLayerDefName
+                    : layer.LabelCap.ToString() + " [" + layer.defName + "]";
+                int originalDrawOrder = layer?.drawOrder ?? entry.DrawOrder;
+
+                const float rowHeight = 24f;
+                const float gap = 5f;
+                const float orderFieldWidth = 68f;
+                const float resetButtonWidth = 58f;
+                const float originalLabelWidth = 84f;
+                float labelWidth = Mathf.Max(80f,
+                    width - orderFieldWidth - resetButtonWidth - originalLabelWidth - gap * 3f);
+
+                Rect labelRect = new Rect(0f, y, labelWidth, rowHeight);
+                Widgets.Label(labelRect, Text.ClampTextWithEllipsis(labelRect, label));
+                TooltipHandler.TipRegion(labelRect,
+                    "수동 추가한 기존 ApparelLayerDef입니다. DefName은 변경하지 않습니다.");
+
+                float x = labelRect.xMax + gap;
+                Rect originalRect = new Rect(x, y, originalLabelWidth, rowHeight);
+                Widgets.Label(originalRect, "기본값: " + originalDrawOrder);
+
+                x = originalRect.xMax + gap;
+                Rect orderRect = new Rect(x, y, orderFieldWidth, rowHeight);
+                string bufferKey = (preset.Id ?? string.Empty) + ":" + entry.ApparelLayerDefName;
+                if (!apparelLayerDrawOrderBuffers.TryGetValue(bufferKey, out string buffer))
+                    buffer = entry.DrawOrder.ToString(CultureInfo.InvariantCulture);
+                string changed = Widgets.TextField(orderRect, buffer);
+                apparelLayerDrawOrderBuffers[bufferKey] = changed;
+                if (int.TryParse(changed, NumberStyles.Integer, CultureInfo.InvariantCulture, out int parsed))
+                    entry.DrawOrder = parsed;
+                TooltipHandler.TipRegion(orderRect,
+                    "이 프리셋으로 생성한 의류의 착용 정렬에 사용할 우선순위입니다. "
+                    + "원본 ApparelLayerDef.drawOrder와 다른 모드의 의류에는 영향을 주지 않습니다.");
+
+                x = orderRect.xMax + gap;
+                Rect resetRect = new Rect(x, y, resetButtonWidth, rowHeight);
+                if (Widgets.ButtonText(resetRect, "원본값"))
+                {
+                    entry.DrawOrder = originalDrawOrder;
+                    apparelLayerDrawOrderBuffers.Remove(bufferKey);
+                }
+                TooltipHandler.TipRegion(resetRect, "현재 등록된 레이어의 원본 drawOrder 값으로 되돌립니다.");
+                y += rowHeight + 2f;
+            }
+
+            if (!preset.ReplaceApparelLayers)
+            {
+                Rect noteRect = new Rect(0f, y, width, 32f);
+                Widgets.Label(noteRect, "참고: 'Apparel Layers 교체'를 켠 경우에만 수동 레이어와 우선순위가 생성 의류에 적용됩니다.");
+                y += 34f;
+            }
         }
 
                 private void DrawPresetWeaponSettings(EquipmentDefPreset preset, float width, ref float y)
@@ -2548,7 +2650,8 @@ namespace Lilly.EquipmentDefPresetCreator.UI
             List<string> values,
             ref string buffer,
             float width,
-            ref float y)
+            ref float y,
+            Action<string> onAdded = null)
         {
             Widgets.Label(new Rect(0f, y, width, 21f), label);
             y += 22f;
@@ -2573,6 +2676,7 @@ namespace Lilly.EquipmentDefPresetCreator.UI
                 else
                 {
                     values.Add(value);
+                    onAdded?.Invoke(value);
                     buffer = "";
                     Messages.Message("ApparelLayerDef를 추가했습니다: " + layer.LabelCap + " [" + layer.defName + "]",
                         MessageTypeDefOf.PositiveEvent, false);
@@ -3360,6 +3464,8 @@ namespace Lilly.EquipmentDefPresetCreator.UI
                 BodyPartGroupDefNames = new List<string>(p.BodyPartGroupDefNames),
                 ReplaceApparelLayers = p.ReplaceApparelLayers,
                 ApparelLayerDefNames = new List<string>(p.ApparelLayerDefNames),
+                ManualApparelLayerDrawOrderOverrides =
+                    CloneApparelLayerDrawOrderOverrides(p.ManualApparelLayerDrawOrderOverrides),
                 OverrideMeleePower = p.OverrideMeleePower,
                 MeleePower = p.MeleePower,
                 OverrideMeleeArmorPenetration = p.OverrideMeleeArmorPenetration,
@@ -3390,6 +3496,16 @@ namespace Lilly.EquipmentDefPresetCreator.UI
             return (source ?? new List<EquipmentStatOverride>())
                 .Select(x => x == null ? null
                     : new EquipmentStatOverride(x.StatDefName, x.Value) { Mode = x.Mode, Enabled = x.Enabled }).ToList();
+        }
+
+        private static List<EquipmentApparelLayerDrawOrderOverride> CloneApparelLayerDrawOrderOverrides(
+            List<EquipmentApparelLayerDrawOrderOverride> source)
+        {
+            return (source ?? new List<EquipmentApparelLayerDrawOrderOverride>())
+                .Where(entry => entry != null)
+                .Select(entry => new EquipmentApparelLayerDrawOrderOverride(
+                    entry.ApparelLayerDefName, entry.DrawOrder))
+                .ToList();
         }
 
         private void DeletePreset(EquipmentDefPreset preset)
