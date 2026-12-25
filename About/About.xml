@@ -20,23 +20,27 @@
     <li>brrainz.harmony</li>
   </loadAfter>
   <description><![CDATA[
-RimWorld 1.7 장비 ThingDef 프리셋 제작 도구입니다. 의류와 무기의 설정 프리셋을 독립적으로 관리하고 여러 원본 장비에 재사용해 별도 Def를 생성합니다. 커스텀 ApparelLayerDef를 생성해 모든 프리셋에서 공유하고 프리셋별 우선순위를 설정할 수 있습니다.
+[한국어]
+RimWorld 1.7에서 의류와 무기의 장비 설정을 재사용 가능한 프리셋으로 관리합니다. 하나의 프리셋을 여러 원본 장비에 적용해 독립적인 장비 변형을 만들고, 스탯·의류 속성·분류·제작 설정을 일관되게 구성할 수 있습니다.
 
-A RimWorld 1.7 equipment Def preset creator. Manage reusable apparel and weapon presets, create shared custom ApparelLayerDefs, and configure preset-specific layer priority.
+[English]
+Manage reusable equipment presets for apparel and weapons in RimWorld 1.7. Apply a preset to multiple source items to create independent equipment variants, with consistent controls for stats, apparel properties, categories, and crafting settings.
 
 [저작권 및 라이선스]
-저작권자: Copyright (C) 2026 Lilly
+저작권자: Lilly
+저작권: Copyright (C) 2026 Lilly
 라이선스: GNU General Public License v3.0 only (GPL-3.0-only)
 라이선스 전문: https://github.com/RimWorldLilly/Lilly-Equipment-Def-Preset-Creator/blob/main/LICENSE
 
-[Copyright &amp; License]
-Copyright holder: Copyright (C) 2026 Lilly
+[Copyright & License]
+Copyright holder: Lilly
+Copyright notice: Copyright (C) 2026 Lilly
 License: GNU General Public License v3.0 only (GPL-3.0-only)
 Full license text: https://github.com/RimWorldLilly/Lilly-Equipment-Def-Preset-Creator/blob/main/LICENSE
 
-More details: https://github.com/RimWorldLilly/Lilly-Equipment-Def-Preset-Creator/blob/main/README.ko.md
-Source code: https://github.com/RimWorldLilly/Lilly-Equipment-Def-Preset-Creator/tree/main/Source
-English guide: https://github.com/RimWorldLilly/Lilly-Equipment-Def-Preset-Creator/blob/main/README.en.md
+[설명서]
+한국어: https://github.com/RimWorldLilly/Lilly-Equipment-Def-Preset-Creator/blob/main/README.ko.md
+English: https://github.com/RimWorldLilly/Lilly-Equipment-Def-Preset-Creator/blob/main/README.en.md
 ]]></description>
-  <modVersion IgnoreIfNoMatchingField="True">1.18.135</modVersion>
+  <modVersion IgnoreIfNoMatchingField="True">1.18.136</modVersion>
 </ModMetaData>
