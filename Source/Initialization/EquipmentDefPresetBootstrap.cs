@@ -39,7 +39,9 @@ namespace Lilly.EquipmentDefPresetCreator
                         EquipmentDefPresetCreatorMod.LogGeneralMessage("[Lilly Equipment Def Preset Creator] 로드된 프리셋: "
                             + mod.Settings.Presets.Count + " / 저장된 복제 대상: " + selectedCount);
 
-                        EquipmentDefGenerator.Generate(mod.Settings, mod.Content);
+                        EquipmentDefGenerator.RuntimeApplyResult result =
+                            EquipmentDefGenerator.Generate(mod.Settings, mod.Content);
+                        mod.SetUnavailableSourceDetails(result);
                         EquipmentDefPresetCreatorMod.LogGeneralMessage("[Lilly Equipment Def Preset Creator] 장비 Def 생성 처리 종료.");
                     }
                     catch (Exception ex)

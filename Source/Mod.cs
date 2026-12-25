@@ -1,4 +1,5 @@
 using System;
+using System.Collections.Generic;
 using System.Linq;
 using HarmonyLib;
 using Lilly.EquipmentDefPresetCreator.Generation;
@@ -22,6 +23,18 @@ namespace Lilly.EquipmentDefPresetCreator
         {
             if (Instance?.Settings?.EnableGeneralLogs == true)
                 Log.Message(message);
+        }
+
+        private List<EquipmentDefGenerator.UnavailableSourceDetail> unavailableSourceDetails =
+            new List<EquipmentDefGenerator.UnavailableSourceDetail>();
+
+        public IReadOnlyList<EquipmentDefGenerator.UnavailableSourceDetail> UnavailableSourceDetails =>
+            unavailableSourceDetails;
+
+        public void SetUnavailableSourceDetails(EquipmentDefGenerator.RuntimeApplyResult result)
+        {
+            unavailableSourceDetails = result?.UnavailableSources?.ToList()
+                ?? new List<EquipmentDefGenerator.UnavailableSourceDetail>();
         }
 
         private string settingsBackupName = "기본 설정";
@@ -74,6 +87,27 @@ namespace Lilly.EquipmentDefPresetCreator
                 + "더 이상 선택되지 않은 복제 레시피는 작업대에서 비활성화합니다.");
 
             y = presetButton.yMax + 6f;
+            if (UnavailableSourceDetails.Count > 0)
+            {
+                const float detailsButtonWidth = 94f;
+                Rect unavailableCountRect = new Rect(inRect.x, y,
+                    Mathf.Max(0f, inRect.width - detailsButtonWidth - buttonGap), 24f);
+                Widgets.Label(unavailableCountRect,
+                    "LillyEquipmentDefPresetCreator.UnavailableSourceCount".Translate(
+                        UnavailableSourceDetails.Count));
+
+                Rect unavailableDetailsButton = new Rect(unavailableCountRect.xMax + buttonGap, y,
+                    detailsButtonWidth, 24f);
+                if (Widgets.ButtonText(unavailableDetailsButton,
+                    "LillyEquipmentDefPresetCreator.UnavailableSourceDetailsButton".Translate()))
+                {
+                    Find.WindowStack.Add(new UnavailableSourceDetailsWindow(UnavailableSourceDetails));
+                }
+                TooltipHandler.TipRegion(unavailableDetailsButton,
+                    "LillyEquipmentDefPresetCreator.UnavailableSourceDetailsTooltip".Translate());
+                y += 30f;
+            }
+
             Rect generalLogsRect = new Rect(inRect.x, y, inRect.width, 24f);
             bool previousGeneralLogs = Settings.EnableGeneralLogs;
             Widgets.CheckboxLabeled(generalLogsRect,
@@ -160,6 +194,7 @@ namespace Lilly.EquipmentDefPresetCreator
                         try
                         {
                             result = EquipmentDefGenerator.ApplyRuntime(Settings, Content);
+                            SetUnavailableSourceDetails(result);
                         }
                         catch (Exception ex)
                         {

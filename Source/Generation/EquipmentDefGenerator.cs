@@ -57,6 +57,14 @@ namespace Lilly.EquipmentDefPresetCreator.Generation
             public EquipmentDefPreset Preset;
         }
 
+        public sealed class UnavailableSourceDetail
+        {
+            public string SourceDefName;
+            public string ExpectedCloneDefName;
+            public string PresetName;
+            public string Reason;
+        }
+
         public sealed class RuntimeApplyResult
         {
             public int ThingDefsCreated;
@@ -66,6 +74,8 @@ namespace Lilly.EquipmentDefPresetCreator.Generation
             public int RecipeDefsDisabled;
             public int UnavailableSourceDefs;
             public int MissingDefReferences;
+            public readonly List<UnavailableSourceDetail> UnavailableSources =
+                new List<UnavailableSourceDetail>();
         }
 
         private const BindingFlags PublicInstanceDeclaredOnly =
@@ -78,9 +88,9 @@ namespace Lilly.EquipmentDefPresetCreator.Generation
                 "fileName", "defNameHash", "debugRandomId"
             };
 
-        public static void Generate(EquipmentDefPresetSettings settings, ModContentPack content)
+        public static RuntimeApplyResult Generate(EquipmentDefPresetSettings settings, ModContentPack content)
         {
-            GenerateInternal(settings, content, false);
+            return GenerateInternal(settings, content, false);
         }
 
         public static RuntimeApplyResult ApplyRuntime(
@@ -134,21 +144,17 @@ namespace Lilly.EquipmentDefPresetCreator.Generation
                         string expectedCloneName = BuildDefName(preset, sourceDefName);
                         temporarilyUnavailableCloneNames.Add(expectedCloneName);
                         ThingDef existingClone = DefDatabase<ThingDef>.GetNamedSilentFail(expectedCloneName);
-                        if (existingClone != null && existingClone.generated
-                            && existingClone.modContentPack == content)
+                        bool existingClonePreserved = existingClone != null && existingClone.generated
+                            && existingClone.modContentPack == content;
+                        result.UnavailableSources.Add(new UnavailableSourceDetail
                         {
-                            Log.Warning("[Lilly Equipment Def Preset Creator] 원본 장비 Def가 현재 없습니다. "
-                                + "기존 복제 Def와 레시피는 유지하고 이번 갱신만 건너뜁니다: "
-                                + sourceDefName + " -> " + expectedCloneName
-                                + " / 프리셋: " + preset.Name);
-                        }
-                        else
-                        {
-                            Log.Warning("[Lilly Equipment Def Preset Creator] 원본 장비 Def가 현재 없습니다. "
-                                + "복제 생성을 보류하며 저장된 대상 이름과 프리셋 설정은 유지합니다. "
-                                + "원본 모드를 다시 활성화한 뒤 실시간 Def 적용을 실행하세요: "
-                                + sourceDefName + " / 프리셋: " + preset.Name);
-                        }
+                            SourceDefName = sourceDefName,
+                            ExpectedCloneDefName = expectedCloneName,
+                            PresetName = preset.Name,
+                            Reason = existingClonePreserved
+                                ? "원본 Def가 현재 등록되어 있지 않습니다. 기존 복제 Def와 레시피를 유지하고 이번 갱신을 건너뜁니다."
+                                : "원본 Def가 현재 등록되어 있지 않아 복제 생성을 보류했습니다."
+                        });
                         continue;
                     }
 
@@ -157,6 +163,13 @@ namespace Lilly.EquipmentDefPresetCreator.Generation
                         result.UnavailableSourceDefs++;
                         string expectedCloneName = BuildDefName(preset, sourceDefName);
                         temporarilyUnavailableCloneNames.Add(expectedCloneName);
+                        result.UnavailableSources.Add(new UnavailableSourceDetail
+                        {
+                            SourceDefName = sourceDefName,
+                            ExpectedCloneDefName = expectedCloneName,
+                            PresetName = preset.Name,
+                            Reason = "원본 Def가 프리셋의 적용 유형과 일치하지 않아 기존 복제 결과를 유지하고 이번 생성을 건너뜁니다."
+                        });
                         Log.Warning("[Lilly Equipment Def Preset Creator] 원본 Def가 현재 프리셋 유형과 맞지 않습니다. "
                             + "기존 복제 결과를 보존하고 이번 갱신을 건너뜁니다: "
                             + sourceDefName + " / 프리셋: " + preset.Name);
@@ -244,7 +257,8 @@ namespace Lilly.EquipmentDefPresetCreator.Generation
 
             if (generatedDefs.Count == 0 && !updateExisting)
             {
-                Log.Warning("[Lilly Equipment Def Preset Creator] 현재 생성할 수 있는 장비가 없습니다. 저장된 복제 대상 수: "
+                EquipmentDefPresetCreatorMod.LogGeneralMessage(
+                    "[Lilly Equipment Def Preset Creator] 현재 생성할 수 있는 장비가 없습니다. 저장된 복제 대상 수: "
                     + selectedSourceCount + " / 현재 누락 또는 유형 불일치 원본: "
                     + result.UnavailableSourceDefs
                     + ". 원본 Def가 다시 등록되면 저장된 설정으로 재생성할 수 있습니다.");

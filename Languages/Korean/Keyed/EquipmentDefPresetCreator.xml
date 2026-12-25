@@ -3,4 +3,11 @@
   <LillyEquipmentDefPresetCreator.SettingsCategory>Lilly 장비 Def 프리셋 제작기</LillyEquipmentDefPresetCreator.SettingsCategory>
   <LillyEquipmentDefPresetCreator.EnableGeneralLogs>일반 로그 출력</LillyEquipmentDefPresetCreator.EnableGeneralLogs>
   <LillyEquipmentDefPresetCreator.EnableGeneralLogsDescription>선택하면 모드 초기화 및 장비·레시피 생성 진행 로그를 출력합니다. 오류와 경고 로그는 항상 출력됩니다.</LillyEquipmentDefPresetCreator.EnableGeneralLogsDescription>
+  <LillyEquipmentDefPresetCreator.UnavailableSourceCount>처리 보류: {0}개</LillyEquipmentDefPresetCreator.UnavailableSourceCount>
+  <LillyEquipmentDefPresetCreator.UnavailableSourceDetailsButton>상세 목록</LillyEquipmentDefPresetCreator.UnavailableSourceDetailsButton>
+  <LillyEquipmentDefPresetCreator.UnavailableSourceDetailsTitle>처리 보류 상세 목록</LillyEquipmentDefPresetCreator.UnavailableSourceDetailsTitle>
+  <LillyEquipmentDefPresetCreator.UnavailableSourceDetailsHeader>현재 생성이 보류된 장비 항목: {0}개</LillyEquipmentDefPresetCreator.UnavailableSourceDetailsHeader>
+  <LillyEquipmentDefPresetCreator.UnavailableSourceDetailsTooltip>생성이 보류된 원본 Def, 예상 복제 Def 및 해당 프리셋을 확인하고 복사합니다.</LillyEquipmentDefPresetCreator.UnavailableSourceDetailsTooltip>
+  <LillyEquipmentDefPresetCreator.UnavailableSourceCopyButton>전체 목록 복사</LillyEquipmentDefPresetCreator.UnavailableSourceCopyButton>
+  <LillyEquipmentDefPresetCreator.UnavailableSourceCopied>처리 보류 상세 목록을 클립보드에 복사했습니다.</LillyEquipmentDefPresetCreator.UnavailableSourceCopied>
 </LanguageData>

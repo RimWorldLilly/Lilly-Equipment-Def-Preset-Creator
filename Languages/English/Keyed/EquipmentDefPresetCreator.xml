@@ -3,4 +3,11 @@
   <LillyEquipmentDefPresetCreator.SettingsCategory>Lilly Equipment Def Preset Creator</LillyEquipmentDefPresetCreator.SettingsCategory>
   <LillyEquipmentDefPresetCreator.EnableGeneralLogs>Show general log messages</LillyEquipmentDefPresetCreator.EnableGeneralLogs>
   <LillyEquipmentDefPresetCreator.EnableGeneralLogsDescription>When enabled, logs mod initialization and equipment/recipe generation progress. Errors and warnings are always logged.</LillyEquipmentDefPresetCreator.EnableGeneralLogsDescription>
+  <LillyEquipmentDefPresetCreator.UnavailableSourceCount>Deferred: {0}</LillyEquipmentDefPresetCreator.UnavailableSourceCount>
+  <LillyEquipmentDefPresetCreator.UnavailableSourceDetailsButton>Details</LillyEquipmentDefPresetCreator.UnavailableSourceDetailsButton>
+  <LillyEquipmentDefPresetCreator.UnavailableSourceDetailsTitle>Deferred Equipment Details</LillyEquipmentDefPresetCreator.UnavailableSourceDetailsTitle>
+  <LillyEquipmentDefPresetCreator.UnavailableSourceDetailsHeader>Equipment entries currently deferred: {0}</LillyEquipmentDefPresetCreator.UnavailableSourceDetailsHeader>
+  <LillyEquipmentDefPresetCreator.UnavailableSourceDetailsTooltip>View and copy the source Def, expected cloned Def, and preset for deferred entries.</LillyEquipmentDefPresetCreator.UnavailableSourceDetailsTooltip>
+  <LillyEquipmentDefPresetCreator.UnavailableSourceCopyButton>Copy full list</LillyEquipmentDefPresetCreator.UnavailableSourceCopyButton>
+  <LillyEquipmentDefPresetCreator.UnavailableSourceCopied>Deferred equipment details copied to the clipboard.</LillyEquipmentDefPresetCreator.UnavailableSourceCopied>
 </LanguageData>
