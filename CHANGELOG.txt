@@ -1,3 +1,6 @@
+v1.18.130
+- [수정] 상세 목록 창의 메시지 유형 참조에 RimWorld 네임스페이스 추가
+
 v1.18.129
 - [수정] 상세 목록 창 제목을 RimWorld 1.7 Window의 optionalTitle API로 지정
 
