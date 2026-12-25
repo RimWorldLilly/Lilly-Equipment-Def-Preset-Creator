@@ -1,3 +1,6 @@
+v1.18.137
+- [빌드] GitHub Actions에서 컴파일한 DLL을 Assemblies 폴더에 커밋
+
 v1.18.136
 - [문서/About] Base 문서 규칙에 맞춰 About 설명을 목적 중심으로 정리하고 한국어·영어 README 링크를 분리
 
