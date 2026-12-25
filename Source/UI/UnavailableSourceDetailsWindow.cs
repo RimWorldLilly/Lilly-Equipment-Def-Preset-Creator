@@ -23,7 +23,7 @@ namespace Lilly.EquipmentDefPresetCreator.UI
 
             itemCount = items.Count;
             detailsText = BuildDetailsText(items);
-            windowTitle = "LillyEquipmentDefPresetCreator.UnavailableSourceDetailsTitle".Translate();
+            optionalTitle = "LillyEquipmentDefPresetCreator.UnavailableSourceDetailsTitle".Translate();
             forcePause = false;
             absorbInputAroundWindow = true;
             closeOnClickedOutside = false;
