@@ -52,7 +52,7 @@ The main Mod Options page can save all mod settings to a named XML backup and re
 
 ## Graphic cloning
 
-Generated equipment receives its own cloned GraphicData configuration, but shares the source Def's already-resolved Graphic and mask caches. Re-querying the same relative texture path can select a same-named asset from another active mod, so generation does not reload an identical graphic. Attachment graphics and UI/Stuff icon textures also reuse the source's loaded assets, while shader, color, size, offset, attachment, shadow, and damage-graphic configuration remains independent.
+Generated equipment receives its own cloned GraphicData configuration, but shares the source Def's already-resolved Graphic and mask caches. Re-querying the same relative texture path can select a same-named asset from another active mod, so generation does not reload an identical graphic. Attachment graphics and UI/Stuff icon textures also reuse the source's loaded assets, while shader, color, size, offset, attachment, shadow, and damage-graphic configuration remains independent. Initial generation at game startup is queued as a separate `LongEventHandler.QueueLongEvent`, which runs after the current loading event has completed all `ExecuteWhenFinished` callbacks. This ensures RimWorld 1.7's deferred `ThingDef.PostLoad` graphic setup and `BuildableDef.PostLoad` UI-icon setup have populated the source caches before clones reuse them.
 
 ## Common settings
 

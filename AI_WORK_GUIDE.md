@@ -38,6 +38,13 @@
 - 교체 모드의 ThingCategory/BodyPartGroup/작업대 항목이 모두 누락된 경우 원본 목록을 유지해 빈 목록으로 인한 잘못된 Def·레시피를 만들지 않는다. 의도적으로 저장된 빈 선택 목록은 기존 동작을 유지한다.
 - 원본 장비 모드가 빠져 있으면 해당 원본에서 복제 Def를 새로 만들 수 없다. 세이브 내 기존 생성 장비의 Def 참조까지 보호하는 문제와 프리셋 설정 보존 문제를 혼동하지 말고, 세이브 안전성 한계를 문서에 명시한다.
 
+## 초기 그래픽 및 아이콘 로딩 규칙
+
+- RimWorld 1.7의 `ThingDef.PostLoad`는 GraphicData 그래픽 초기화를, `BuildableDef.PostLoad`는 UI 아이콘 초기화를 각각 `LongEventHandler.ExecuteWhenFinished` 콜백으로 예약한다.
+- 게임 시작 시 복제 Def 생성기를 Mod 생성자에서 `ExecuteWhenFinished`에 직접 등록하지 않는다. 해당 콜백 목록은 등록 순서대로 실행되므로, 나중에 등록되는 바닐라 Def의 그래픽·아이콘 초기화보다 먼저 실행될 수 있다.
+- Bootstrap은 `LongEventHandler.QueueLongEvent`로 별도 초기화 이벤트를 예약한다. 이 이벤트는 현재 로딩 이벤트의 전체 `ExecuteWhenFinished` 목록이 끝난 뒤 실행되어, 원본 ThingDef의 Graphic·마스크·UI/Stuff 아이콘 캐시가 준비된 상태에서 복제한다.
+- 초기 복제와 실시간 적용 모두 메인 스레드에서 수행한다. GraphicDatabase, Material/Texture 및 DefDatabase 접근을 백그라운드 스레드로 옮기지 않는다.
+
 ## 프로젝트 개요
 
 - 모드: Lilly Equipment Def Preset Creator
