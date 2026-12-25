@@ -966,16 +966,23 @@ namespace Lilly.EquipmentDefPresetCreator.Generation
         {
             if (preset.UseLillyEquipmentPresetCategory)
             {
-                ThingCategoryDef ownCategory =
-                    DefDatabase<ThingCategoryDef>.GetNamedSilentFail("Lilly_EquipmentPresetCategory");
+                // Keep the legacy apparel category DefName for existing storage filters.
+                // Weapons use a separate category so they remain under the vanilla Weapons branch.
+                string ownCategoryDefName = clone.IsApparel
+                    ? "Lilly_EquipmentPresetCategory"
+                    : clone.IsWeapon ? "Lilly_EquipmentPresetWeaponCategory" : null;
+                ThingCategoryDef ownCategory = ownCategoryDefName == null
+                    ? null
+                    : DefDatabase<ThingCategoryDef>.GetNamedSilentFail(ownCategoryDefName);
                 if (ownCategory != null)
                 {
                     clone.thingCategories = new List<ThingCategoryDef> { ownCategory };
                 }
                 else
                 {
-                    Log.Error("[Lilly Equipment Def Preset Creator] 자체 ThingCategoryDef를 찾지 못했습니다: "
-                        + "Lilly_EquipmentPresetCategory (" + clone.defName + "). 원본 카테고리를 유지합니다.");
+                    Log.Error("[Lilly Equipment Def Preset Creator] 유형별 자체 ThingCategoryDef를 찾지 못했습니다: "
+                        + (ownCategoryDefName ?? "Apparel/Weapon") + " (" + clone.defName
+                        + "). 원본 카테고리를 유지합니다.");
                 }
             }
             else if (preset.OverrideThingCategories)

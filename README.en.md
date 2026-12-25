@@ -84,7 +84,7 @@ When replacement is disabled, the source list is inherited. When enabled, only c
 
 All crafting-related values are stored **per equipment preset**, not in global mod options. Duplicating a preset copies these settings too.
 
-- **ThingCategoryDef**: each preset has three radio-button modes: keep the source categories, replace them with the checked ThingCategoryDef list, or assign the generated equipment to the dedicated `Lilly_EquipmentPresetCategory` category.
+- **ThingCategoryDef**: each preset has three radio-button modes: keep the source categories, replace them with the checked ThingCategoryDef list, or assign generated apparel and weapons to separate dedicated categories beneath `Apparel` and `Weapons`, respectively. The legacy apparel category DefName is retained for existing storage-filter references.
 - **Crafting costs**: inherit the source costList or specify multiple materials with an independent quantity for each. The candidate picker shows the ThingCategoryDef hierarchy on the left and materials for the selected category on the right. An explicitly overridden empty list means zero material cost.
 - **Work amount**: inherit the source recipeMaker.workAmount or set a positive integer. If the source has no recipe at all, choosing Add or Replace in Recipe Worktables creates a basic recipe using the generated equipment's crafting settings and the selected worktables.
 - **Stuff count**: inherit costStuffCount or set a non-negative integer. Setting it to 0 removes the Stuff requirement entirely by clearing the generated Def's stuff categories. If difficulty-specific costs exist, the same count is applied there too.

@@ -59,6 +59,14 @@
 - 제외: 소비품, 원자재, 건물, 가구, 식물, 동물, Pawn Def.
 - 기존 `RimWorldLilly/Lilly-Apparel-Stat-Cloner` 저장소는 수정하지 않는다.
 
+## ThingCategoryDef 사용자 카테고리 정책
+
+- `ThingCategory` 탭의 `UseLillyEquipmentPresetCategory` 옵션은 복제 원본의 유형에 맞는 전용 카테고리를 사용한다.
+- 의류 카테고리 DefName은 기존 저장 필터와의 참조 호환성을 위해 `Lilly_EquipmentPresetCategory`로 유지하고, 부모를 `Apparel`로 지정한다.
+- 무기 전용 `Lilly_EquipmentPresetWeaponCategory`는 `Weapons`를 부모로 지정한다.
+- 전체 장비 프리셋에서도 생성 대상의 `ThingDef.IsApparel` / `ThingDef.IsWeapon`에 따라 자동으로 각각의 카테고리를 선택한다.
+- 이 두 카테고리를 `Items` 아래에 직접 배치하거나, 의류와 무기를 하나의 공통 하위 카테고리에 넣지 않는다.
+
 ## 사용자 확정 설계
 
 - 프리셋을 만든 뒤 각 프리셋의 `복제 대상` 탭에서 원본 장비를 선택한다.

@@ -1396,7 +1396,7 @@ namespace Lilly.EquipmentDefPresetCreator.UI
 
             Rect ownCategoryRect = new Rect(0f, y, width, 24f);
             if (DrawRadioButtonWithLabel(ownCategoryRect,
-                "Lilly_EquipmentPresetCategory 자체 카테고리 사용",
+                "장비 유형별 Lilly 전용 카테고리 사용",
                 preset.UseLillyEquipmentPresetCategory))
             {
                 preset.OverrideThingCategories = false;

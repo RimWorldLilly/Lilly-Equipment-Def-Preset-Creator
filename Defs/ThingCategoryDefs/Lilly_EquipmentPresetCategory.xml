@@ -1,8 +1,14 @@
 <?xml version="1.0" encoding="utf-8"?>
 <Defs>
+  <!-- Keep the original DefName so existing apparel storage filters remain valid. -->
   <ThingCategoryDef>
     <defName>Lilly_EquipmentPresetCategory</defName>
-    <label>Lilly equipment presets</label>
-    <parent>Items</parent>
+    <label>Lilly apparel presets</label>
+    <parent>Apparel</parent>
+  </ThingCategoryDef>
+  <ThingCategoryDef>
+    <defName>Lilly_EquipmentPresetWeaponCategory</defName>
+    <label>Lilly weapon presets</label>
+    <parent>Weapons</parent>
   </ThingCategoryDef>
 </Defs>
