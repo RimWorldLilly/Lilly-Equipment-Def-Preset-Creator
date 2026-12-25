@@ -18,6 +18,12 @@ namespace Lilly.EquipmentDefPresetCreator
         public static EquipmentDefPresetCreatorMod Instance { get; private set; }
         public EquipmentDefPresetSettings Settings { get; }
 
+        public static void LogGeneralMessage(string message)
+        {
+            if (Instance?.Settings?.EnableGeneralLogs == true)
+                Log.Message(message);
+        }
+
         private string settingsBackupName = "기본 설정";
         private string selectedSettingsBackup;
         private bool runtimeApplyQueued;
@@ -28,7 +34,7 @@ namespace Lilly.EquipmentDefPresetCreator
             Settings = GetSettings<EquipmentDefPresetSettings>();
             Settings.EnsureDefaults();
 
-            Log.Message("[Lilly Equipment Def Preset Creator] Mod 초기화 완료. 저장된 프리셋: "
+            LogGeneralMessage("[Lilly Equipment Def Preset Creator] Mod 초기화 완료. 저장된 프리셋: "
                 + Settings.Presets.Count);
 
             EquipmentDefPresetBootstrap.Schedule(this);
@@ -68,6 +74,17 @@ namespace Lilly.EquipmentDefPresetCreator
                 + "더 이상 선택되지 않은 복제 레시피는 작업대에서 비활성화합니다.");
 
             y = presetButton.yMax + 6f;
+            Rect generalLogsRect = new Rect(inRect.x, y, inRect.width, 24f);
+            bool previousGeneralLogs = Settings.EnableGeneralLogs;
+            Widgets.CheckboxLabeled(generalLogsRect,
+                "LillyEquipmentDefPresetCreator.EnableGeneralLogs".Translate(),
+                ref Settings.EnableGeneralLogs);
+            TooltipHandler.TipRegion(generalLogsRect,
+                "LillyEquipmentDefPresetCreator.EnableGeneralLogsDescription".Translate());
+            if (previousGeneralLogs != Settings.EnableGeneralLogs)
+                WriteSettings();
+
+            y += 28f;
             Widgets.Label(new Rect(inRect.x, y, inRect.width, 58f),
                 "프리셋의 '복제 대상' 탭에서 원본 장비를 선택하세요. "
                 + "설정을 저장한 뒤 '실시간 Def 적용'을 누르면 새 장비 추가와 기존 복제 Def·레시피 갱신이 현재 게임에 반영됩니다. "
@@ -135,7 +152,7 @@ namespace Lilly.EquipmentDefPresetCreator
             {
                 Settings.EnsureDefaults();
                 WriteSettings();
-                Log.Message("[Lilly Equipment Def Preset Creator] 사용자가 실시간 Def 적용을 요청했습니다.");
+                LogGeneralMessage("[Lilly Equipment Def Preset Creator] 사용자가 실시간 Def 적용을 요청했습니다.");
 
                 LongEventHandler.QueueLongEvent(
                     () =>

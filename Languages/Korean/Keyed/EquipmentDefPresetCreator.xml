@@ -1,4 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
 <LanguageData>
   <LillyEquipmentDefPresetCreator.SettingsCategory>Lilly 장비 Def 프리셋 제작기</LillyEquipmentDefPresetCreator.SettingsCategory>
+  <LillyEquipmentDefPresetCreator.EnableGeneralLogs>일반 로그 출력</LillyEquipmentDefPresetCreator.EnableGeneralLogs>
+  <LillyEquipmentDefPresetCreator.EnableGeneralLogsDescription>선택하면 모드 초기화 및 장비·레시피 생성 진행 로그를 출력합니다. 오류와 경고 로그는 항상 출력됩니다.</LillyEquipmentDefPresetCreator.EnableGeneralLogsDescription>
 </LanguageData>

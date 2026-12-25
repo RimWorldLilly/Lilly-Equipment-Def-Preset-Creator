@@ -123,7 +123,7 @@ namespace Lilly.EquipmentDefPresetCreator.Generation
 
             RegisteredLayers.Add(created.defName, created);
             layer = created;
-            Log.Message("[Lilly Equipment Def Preset Creator] 커스텀 ApparelLayerDef 등록: "
+            EquipmentDefPresetCreatorMod.LogGeneralMessage("[Lilly Equipment Def Preset Creator] 커스텀 ApparelLayerDef 등록: "
                 + created.defName + " / " + created.label + " / drawOrder=" + created.drawOrder);
             return true;
         }

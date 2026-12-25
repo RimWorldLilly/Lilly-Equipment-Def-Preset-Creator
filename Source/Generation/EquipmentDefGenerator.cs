@@ -113,7 +113,7 @@ namespace Lilly.EquipmentDefPresetCreator.Generation
                     .Where(name => !string.IsNullOrWhiteSpace(name))
                     .Distinct(StringComparer.Ordinal).Count());
 
-            Log.Message("[Lilly Equipment Def Preset Creator] 장비 생성기 시작. 프리셋: "
+            EquipmentDefPresetCreatorMod.LogGeneralMessage("[Lilly Equipment Def Preset Creator] 장비 생성기 시작. 프리셋: "
                 + presetCount + " / 복제 대상: " + selectedSourceCount);
 
             foreach (EquipmentDefPreset preset in settings.Presets.Where(item => item != null))
@@ -121,7 +121,7 @@ namespace Lilly.EquipmentDefPresetCreator.Generation
                 List<string> selectedNames = (preset.SelectedSourceDefNames ?? new List<string>())
                     .Where(name => !string.IsNullOrWhiteSpace(name))
                     .Distinct(StringComparer.Ordinal).ToList();
-                Log.Message("[Lilly Equipment Def Preset Creator] 프리셋 대상 확인: "
+                EquipmentDefPresetCreatorMod.LogGeneralMessage("[Lilly Equipment Def Preset Creator] 프리셋 대상 확인: "
                     + preset.Name + " / " + selectedNames.Count + "개");
 
                 foreach (string sourceDefName in selectedNames)
@@ -210,7 +210,7 @@ namespace Lilly.EquipmentDefPresetCreator.Generation
                             candidate.PostSetIndices();
                             clone = candidate;
                             result.ThingDefsCreated++;
-                            Log.Message("[Lilly Equipment Def Preset Creator] 실시간/초기 Def 등록: "
+                            EquipmentDefPresetCreatorMod.LogGeneralMessage("[Lilly Equipment Def Preset Creator] 실시간/초기 Def 등록: "
                                 + source.defName + " -> " + clone.defName + " / " + preset.Name);
                         }
                         else
@@ -222,7 +222,7 @@ namespace Lilly.EquipmentDefPresetCreator.Generation
                             ThingDefAllRecipesCache?.SetValue(existing, null);
                             clone = existing;
                             result.ThingDefsUpdated++;
-                            Log.Message("[Lilly Equipment Def Preset Creator] 실행 중 Def 갱신: "
+                            EquipmentDefPresetCreatorMod.LogGeneralMessage("[Lilly Equipment Def Preset Creator] 실행 중 Def 갱신: "
                                 + source.defName + " -> " + clone.defName + " / " + preset.Name);
                         }
 
@@ -253,7 +253,7 @@ namespace Lilly.EquipmentDefPresetCreator.Generation
 
             if (generatedDefs.Count > 0)
             {
-                Log.Message("[Lilly Equipment Def Preset Creator] 장비 Def 처리 완료: 신규 "
+                EquipmentDefPresetCreatorMod.LogGeneralMessage("[Lilly Equipment Def Preset Creator] 장비 Def 처리 완료: 신규 "
                     + result.ThingDefsCreated + "개 / 갱신 " + result.ThingDefsUpdated
                     + "개. 레시피 갱신을 처리합니다.");
                 RefreshThingCategoryCaches(generatedDefs);
@@ -262,13 +262,13 @@ namespace Lilly.EquipmentDefPresetCreator.Generation
             {
                 if (temporarilyUnavailableCloneNames.Count > 0)
                 {
-                    Log.Message("[Lilly Equipment Def Preset Creator] 원본 Def가 누락된 복제 대상 "
+                    EquipmentDefPresetCreatorMod.LogGeneralMessage("[Lilly Equipment Def Preset Creator] 원본 Def가 누락된 복제 대상 "
                         + temporarilyUnavailableCloneNames.Count + "개는 기존 레시피를 유지합니다. "
                         + "유효한 원본이 있는 대상만 갱신합니다.");
                 }
                 else
                 {
-                    Log.Message("[Lilly Equipment Def Preset Creator] 현재 선택된 복제 대상이 없습니다. "
+                    EquipmentDefPresetCreatorMod.LogGeneralMessage("[Lilly Equipment Def Preset Creator] 현재 선택된 복제 대상이 없습니다. "
                         + "기존 복제 Def는 유지하고 연결된 레시피를 비활성화합니다.");
                 }
             }
@@ -279,7 +279,7 @@ namespace Lilly.EquipmentDefPresetCreator.Generation
             ApparelProperties.ResetStaticData();
             PawnApparelGenerator.Reset();
 
-            Log.Message("[Lilly Equipment Def Preset Creator] Def 반영 완료: 신규 장비 "
+            EquipmentDefPresetCreatorMod.LogGeneralMessage("[Lilly Equipment Def Preset Creator] Def 반영 완료: 신규 장비 "
                 + result.ThingDefsCreated + " / 갱신 장비 " + result.ThingDefsUpdated
                 + " / 신규 레시피 " + result.RecipeDefsCreated
                 + " / 갱신 레시피 " + result.RecipeDefsUpdated
@@ -680,7 +680,7 @@ namespace Lilly.EquipmentDefPresetCreator.Generation
                 else
                     clone.equippedStatOffsets.Clear();
 
-                Log.Message("[Lilly Equipment Def Preset Creator] 원본 스탯 초기화: "
+                EquipmentDefPresetCreatorMod.LogGeneralMessage("[Lilly Equipment Def Preset Creator] 원본 스탯 초기화: "
                     + clone.defName + " / Base " + removedBaseCount
                     + " / Offset " + removedOffsetCount
                     + " / 체크된 Base·Factor·Offset만 적용합니다.");
@@ -1229,7 +1229,7 @@ namespace Lilly.EquipmentDefPresetCreator.Generation
                     if (registered != null)
                     {
                         activeRecipeNames.Add(registered.defName);
-                        Log.Message("[Lilly Equipment Def Preset Creator] implied 레시피 반영: "
+                        EquipmentDefPresetCreatorMod.LogGeneralMessage("[Lilly Equipment Def Preset Creator] implied 레시피 반영: "
                             + registered.defName + " / 작업대: "
                             + FormatRecipeUsers(registered.recipeUsers));
                     }
@@ -1368,7 +1368,7 @@ namespace Lilly.EquipmentDefPresetCreator.Generation
                     recipe.ResolveReferences();
                     ResetRecipeCaches(recipe);
                     result.RecipeDefsDisabled++;
-                    Log.Message("[Lilly Equipment Def Preset Creator] 오래된 복제 레시피를 작업대에서 비활성화: "
+                    EquipmentDefPresetCreatorMod.LogGeneralMessage("[Lilly Equipment Def Preset Creator] 오래된 복제 레시피를 작업대에서 비활성화: "
                         + recipe.defName);
                 }
             }
@@ -1394,7 +1394,7 @@ namespace Lilly.EquipmentDefPresetCreator.Generation
 
             if (entry.Clone.recipeMaker == null)
             {
-                Log.Message("[Lilly Equipment Def Preset Creator] 독립 RecipeDef 확인: "
+                EquipmentDefPresetCreatorMod.LogGeneralMessage("[Lilly Equipment Def Preset Creator] 독립 RecipeDef 확인: "
                     + entry.Source.defName + " / " + matchingRecipes.Count
                     + "개. 지정 제작대는 복제 RecipeDef에 직접 연결합니다.");
             }
@@ -1417,7 +1417,7 @@ namespace Lilly.EquipmentDefPresetCreator.Generation
                     if (registered != null)
                     {
                         activeRecipeNames.Add(registered.defName);
-                        Log.Message("[Lilly Equipment Def Preset Creator] 별도 레시피 반영: "
+                        EquipmentDefPresetCreatorMod.LogGeneralMessage("[Lilly Equipment Def Preset Creator] 별도 레시피 반영: "
                             + sourceRecipe.defName + " -> " + registered.defName
                             + " / 작업대: " + FormatRecipeUsers(registered.recipeUsers));
                     }
@@ -1494,7 +1494,7 @@ namespace Lilly.EquipmentDefPresetCreator.Generation
                 if (registered != null)
                 {
                     activeRecipeNames.Add(registered.defName);
-                    Log.Message("[Lilly Equipment Def Preset Creator] 기본 제작 레시피 반영: "
+                    EquipmentDefPresetCreatorMod.LogGeneralMessage("[Lilly Equipment Def Preset Creator] 기본 제작 레시피 반영: "
                         + clone.defName + " -> " + registered.defName
                         + " / 작업대: " + FormatRecipeUsers(registered.recipeUsers)
                         + " / 재료: " + registered.ingredients.Count);

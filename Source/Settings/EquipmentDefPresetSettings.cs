@@ -12,6 +12,7 @@ namespace Lilly.EquipmentDefPresetCreator.Settings
         // Legacy save data only. Retained so old clone queues can be migrated without losing active entries.
         public List<EquipmentCloneBinding> CloneBindings = new List<EquipmentCloneBinding>();
         public bool LegacyCloneQueueMigrated;
+        public bool EnableGeneralLogs;
         public List<EquipmentSelectionListPreset> SelectionListPresets = new List<EquipmentSelectionListPreset>();
         public List<EquipmentCommonStatPreset> CommonStatPresets = new List<EquipmentCommonStatPreset>();
         public List<EquipmentOptionListPreset> OptionListPresets = new List<EquipmentOptionListPreset>();
@@ -27,6 +28,7 @@ namespace Lilly.EquipmentDefPresetCreator.Settings
             // Keep reading the previous queue key for one-way migration into preset-owned targets.
             Scribe_Collections.Look(ref CloneBindings, "cloneBindings", LookMode.Deep);
             Scribe_Values.Look(ref LegacyCloneQueueMigrated, "legacyCloneQueueMigrated", false);
+            Scribe_Values.Look(ref EnableGeneralLogs, "enableGeneralLogs", false);
             Scribe_Collections.Look(ref SelectionListPresets, "selectionListPresets", LookMode.Deep);
             Scribe_Collections.Look(ref CommonStatPresets, "commonStatPresets", LookMode.Deep);
             Scribe_Collections.Look(ref OptionListPresets, "optionListPresets", LookMode.Deep);
@@ -182,6 +184,7 @@ namespace Lilly.EquipmentDefPresetCreator.Settings
             Presets = source.Presets ?? new List<EquipmentDefPreset>();
             CloneBindings = source.CloneBindings ?? new List<EquipmentCloneBinding>();
             LegacyCloneQueueMigrated = source.LegacyCloneQueueMigrated;
+            EnableGeneralLogs = source.EnableGeneralLogs;
             SelectionListPresets = source.SelectionListPresets ?? new List<EquipmentSelectionListPreset>();
             CommonStatPresets = source.CommonStatPresets ?? new List<EquipmentCommonStatPreset>();
             OptionListPresets = source.OptionListPresets ?? new List<EquipmentOptionListPreset>();

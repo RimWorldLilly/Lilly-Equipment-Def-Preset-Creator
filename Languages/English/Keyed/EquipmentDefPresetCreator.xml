@@ -1,4 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
 <LanguageData>
   <LillyEquipmentDefPresetCreator.SettingsCategory>Lilly Equipment Def Preset Creator</LillyEquipmentDefPresetCreator.SettingsCategory>
+  <LillyEquipmentDefPresetCreator.EnableGeneralLogs>Show general log messages</LillyEquipmentDefPresetCreator.EnableGeneralLogs>
+  <LillyEquipmentDefPresetCreator.EnableGeneralLogsDescription>When enabled, logs mod initialization and equipment/recipe generation progress. Errors and warnings are always logged.</LillyEquipmentDefPresetCreator.EnableGeneralLogsDescription>
 </LanguageData>

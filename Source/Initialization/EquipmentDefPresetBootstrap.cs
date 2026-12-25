@@ -15,7 +15,7 @@ namespace Lilly.EquipmentDefPresetCreator
                 return;
 
             scheduled = true;
-            Log.Message("[Lilly Equipment Def Preset Creator] 장비 Def 생성 초기화 예약. 프리셋: "
+            EquipmentDefPresetCreatorMod.LogGeneralMessage("[Lilly Equipment Def Preset Creator] 장비 Def 생성 초기화 예약. 프리셋: "
                 + mod.Settings.Presets.Count);
 
             // ThingDef.PostLoad and BuildableDef.PostLoad queue Graphic and UI-icon
@@ -26,7 +26,7 @@ namespace Lilly.EquipmentDefPresetCreator
             LongEventHandler.QueueLongEvent(
                 () =>
                 {
-                    Log.Message("[Lilly Equipment Def Preset Creator] 장비 Def 생성 초기화 실행.");
+                    EquipmentDefPresetCreatorMod.LogGeneralMessage("[Lilly Equipment Def Preset Creator] 장비 Def 생성 초기화 실행.");
                     try
                     {
                         mod.Settings.EnsureDefaults();
@@ -36,11 +36,11 @@ namespace Lilly.EquipmentDefPresetCreator
                                 .Where(name => !string.IsNullOrWhiteSpace(name))
                                 .Distinct(StringComparer.Ordinal).Count());
 
-                        Log.Message("[Lilly Equipment Def Preset Creator] 로드된 프리셋: "
+                        EquipmentDefPresetCreatorMod.LogGeneralMessage("[Lilly Equipment Def Preset Creator] 로드된 프리셋: "
                             + mod.Settings.Presets.Count + " / 저장된 복제 대상: " + selectedCount);
 
                         EquipmentDefGenerator.Generate(mod.Settings, mod.Content);
-                        Log.Message("[Lilly Equipment Def Preset Creator] 장비 Def 생성 처리 종료.");
+                        EquipmentDefPresetCreatorMod.LogGeneralMessage("[Lilly Equipment Def Preset Creator] 장비 Def 생성 처리 종료.");
                     }
                     catch (Exception ex)
                     {
