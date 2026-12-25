@@ -1,3 +1,6 @@
+v1.18.133
+- [빌드] GitHub Actions에서 컴파일한 DLL을 Assemblies 폴더에 커밋
+
 v1.18.132
 - [수정] 자체 ThingCategoryDef의 부모를 Items에서 Apparel로 변경해 의류 복제본이 저장고의 의류 분류 아래에 배치되도록 수정
 - [수정] 무기 전용 ThingCategoryDef를 추가하고 Weapons 아래에 배치해 장비 유형별 저장고 분류 분리
