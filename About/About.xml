@@ -21,10 +21,71 @@
   </loadAfter>
   <description><![CDATA[
 [한국어]
-RimWorld 1.7에서 의류와 무기의 장비 설정을 재사용 가능한 프리셋으로 관리합니다. 하나의 프리셋을 여러 원본 장비에 적용해 독립적인 장비 변형을 만들고, 스탯·의류 속성·분류·제작 설정을 일관되게 구성할 수 있습니다.
+RimWorld 1.7에서 의류와 무기의 ThingDef를 복제하고, 여러 장비에 재사용할 수 있는 독립적인 프리셋으로 관리하는 모드입니다. 원본 장비 Def를 직접 수정하지 않고 복제본에만 설정을 적용하므로 원본 모드의 장비 정의를 보존하면서 다양한 파생 장비를 만들 수 있습니다.
+
+주요 기능:
+- 의류·무기·전체 장비 유형별 프리셋과 사용자 정의 분류를 생성하고, 하나의 프리셋을 여러 원본 장비에 적용
+- DefName 접두사, 표시 이름 접미사, 설명, 최대 중첩 수 설정
+- Stat Base / Factor / Offset을 항목별로 원본 유지·값 지정·원본 제거 방식으로 편집하고, 비교 Def의 기존 수치 확인
+- ThingCategory, Trade Tags, Apparel Tags, 신체 부위 그룹, Apparel Layers 등 장비 속성 선택 및 교체
+- 커스텀 ApparelLayerDef 생성과 프리셋별 착용 표시 우선순위 설정
+- 제작 재료와 수량, Stuff 수량·종류, 제작 작업량, 제작 레시피 및 작업대 연결 설정
+- 근접 무기의 Tool 공격력·방어 관통·쿨다운과 원거리 무기의 사거리·점사 수·준비 시간·쿨다운 설정
+- 출처 모드별 검색·아이콘 선택, 다중 선택, 목록 템플릿 및 탭 단위 복사·붙여넣기
+- 전체 설정을 이름 있는 XML 파일로 백업·복원
+- 게임 시작 시 저장된 복제 대상을 등록하고, 모드 옵션의 실시간 Def 적용으로 새 복제본과 기존 복제본·레시피 갱신
+
+사용 방법:
+1. Options > Mod Settings에서 프리셋 편집기를 엽니다.
+2. 분류와 프리셋을 만들고 적용 유형(의류·무기·전체 장비)을 선택합니다.
+3. 각 탭에서 복제본의 속성을 편집하고 '복제 대상' 탭에서 원본 장비를 선택한 뒤 저장합니다.
+4. 모드 옵션의 '실시간 Def 적용'을 실행하면 현재 게임에 새 복제 Def를 등록하고 기존 생성 Def와 레시피를 갱신합니다. 저장된 선택은 다음 게임 시작 때도 사용됩니다.
+
+안전 및 제한:
+- 지원 대상은 RimWorld의 의류 및 무기 장비 Def입니다. 소비품, 원자재, 건물, 가구, 식물, 동물, Pawn Def는 지원하지 않습니다.
+- 원본 ThingDef는 수정하지 않으며, 다른 모드가 소유한 동일 DefName을 덮어쓰지 않습니다.
+- 원본 모드나 참조 Def가 없으면 해당 항목의 적용을 건너뛰고 저장된 프리셋 설정은 보존합니다.
+- 선택 해제된 복제 ThingDef의 완전한 제거는 게임 재시작 후 반영됩니다. 이미 세이브에 생성 장비가 있다면 원본 장비 모드를 복구한 뒤 세이브를 불러오십시오.
+- 모든 ThingDef 필드, 중첩된 Comp/ModExtension 또는 개별 Tool·Verb 항목을 편집하는 범용 Def 편집기는 아닙니다.
+
+필수 모드: Harmony 3.0. Lilly Framework는 필요하지 않습니다.
 
 [English]
-Manage reusable equipment presets for apparel and weapons in RimWorld 1.7. Apply a preset to multiple source items to create independent equipment variants, with consistent controls for stats, apparel properties, categories, and crafting settings.
+Create reusable presets that clone apparel and weapon ThingDefs in RimWorld 1.7. Presets generate independent equipment variants without modifying their source Defs, allowing the same preset to be applied to multiple source items.
+
+Features:
+- Create custom preset categories and presets for apparel, weapons, or all supported equipment.
+- Configure DefName prefixes, label suffixes, descriptions, and stack limits.
+- Edit Stat Base, Factor, and Offset independently with Keep Original, Set Value, and Remove Original modes; inspect values from a comparison Def.
+- Configure ThingCategories, trade/apparel tags, covered body parts, and apparel layers.
+- Register custom ApparelLayerDefs and configure per-preset worn-layer priority.
+- Set crafting materials and quantities, Stuff requirements, work amount, recipes, and worktables.
+- Override melee Tool power, armor penetration and cooldown, plus ranged Verb range, burst count, warmup, and cooldown.
+- Search and select equipment by source mod, use icon-based multi-selection, and copy or save tab/list templates.
+- Back up and restore all settings using named XML files.
+- Generate saved targets at startup and use the live Def apply action to add new clones and refresh existing generated Defs and recipes.
+
+How to use:
+1. Open the preset editor from Options > Mod Settings.
+2. Create a category and preset, then choose Apparel, Weapon, or All Equipment.
+3. Configure the tabs, select source items in Clone Targets, and save.
+4. Run '실시간 Def 적용' in Mod Options to register new clones and refresh existing generated Defs and recipes. Saved targets are also processed at the next game startup.
+
+Compatibility and limitations:
+- Supports apparel and weapon equipment ThingDefs only; consumables, raw materials, buildings, furniture, plants, animals, and Pawn Defs are outside the supported scope.
+- Source ThingDefs are not modified, and existing Defs owned by other mods are never overwritten.
+- Missing source mods or referenced Defs are skipped while saved preset configuration is retained.
+- Fully removing deselected generated ThingDefs requires a game restart. If a save already contains generated equipment, restore its source mod before loading that save.
+- This is not a universal editor for every ThingDef field, nested Comp/ModExtension, or individual Tool/Verb entry.
+
+Required dependency: Harmony 3.0. Lilly Framework is not required.
+
+More details:
+한국어 설명서: https://github.com/RimWorldLilly/Lilly-Equipment-Def-Preset-Creator/blob/main/README.ko.md
+English documentation: https://github.com/RimWorldLilly/Lilly-Equipment-Def-Preset-Creator/blob/main/README.en.md
+
+Source code:
+https://github.com/RimWorldLilly/Lilly-Equipment-Def-Preset-Creator
 
 [저작권 및 라이선스]
 저작권자: Lilly
@@ -37,10 +98,6 @@ Copyright holder: Lilly
 Copyright notice: Copyright (C) 2026 Lilly
 License: GNU General Public License v3.0 only (GPL-3.0-only)
 Full license text: https://github.com/RimWorldLilly/Lilly-Equipment-Def-Preset-Creator/blob/main/LICENSE
-
-[설명서]
-한국어: https://github.com/RimWorldLilly/Lilly-Equipment-Def-Preset-Creator/blob/main/README.ko.md
-English: https://github.com/RimWorldLilly/Lilly-Equipment-Def-Preset-Creator/blob/main/README.en.md
 ]]></description>
-  <modVersion IgnoreIfNoMatchingField="True">1.18.137</modVersion>
+  <modVersion IgnoreIfNoMatchingField="True">1.18.138</modVersion>
 </ModMetaData>
