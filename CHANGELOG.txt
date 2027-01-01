@@ -1,3 +1,6 @@
+v1.18.146
+- [빌드] GitHub Actions에서 컴파일한 DLL을 Assemblies 폴더에 커밋
+
 Unreleased
 - [안전/의류 정렬] 다른 모드의 업데이트·삭제로 사라진 ApparelLayerDef 참조를 바닐라 정렬 전에 정리하고, 비정상 의류 속성은 null-safe 정렬로 처리.
 - [문서] 누락된 레이어 Def 참조 및 세이브 로드 방어 동작 명시.
