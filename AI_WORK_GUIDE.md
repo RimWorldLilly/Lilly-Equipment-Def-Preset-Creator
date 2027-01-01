@@ -85,3 +85,10 @@
 - 최초 개발 범위는 의류와 무기 등 장비류에 한정한다.
 - 복제 Def는 Mod 생성자에서 `EquipmentDefPresetBootstrap.Schedule(this)`로 게임 로딩 완료 시점에 등록을 명시적으로 예약한다. 생성 예약/실행, 로드된 프리셋 수, 프리셋별 SelectedSourceDefNames 수, 장비 생성 및 레시피 처리 결과를 `[Lilly Equipment Def Preset Creator]` 로그로 남긴다. `[StaticConstructorOnStartup]`의 정적 초기화에만 의존하지 않는다. 게임 시작 시 Bootstrap은 저장된 SelectedSourceDefNames를 사용해 초기 복제 Def를 등록한다. 게임 실행 중 프리셋 변경은 Mod Options의 `실시간 Def 적용`으로 새 ThingDef·RecipeDef를 추가하고 이 모드가 만든 기존 Def를 갱신한다. 선택 해제되거나 접두사 변경으로 남은 ThingDef 자체는 실행 중 제거하지 않으며 게임 재시작 후 저장된 선택 목록을 기준으로 정리한다. 구버전의 CloneBindings는 최초 업그레이드 시 실제 대기 항목만 프리셋별 SelectedSourceDefNames로 이관하고 비운다.
 - Mod Options 메인 화면의 `실시간 Def 적용`은 `LongEventHandler.QueueLongEvent`를 통해 메인 스레드에서 실행한다. 현재 프리셋의 선택 장비를 대상으로 이 모드가 생성한 기존 ThingDef/RecipeDef는 동일 객체를 유지한 채 공개 필드를 갱신하고, 새 선택 항목은 DefDatabase에 추가한다. DefName·shortHash·index·modContentPack 같은 식별 필드는 갱신 대상에서 제외한다. 갱신 후 ThingCategoryDef, RecipeDef shortHash, ThingDef.AllRecipes 작업대 캐시, ApparelProperties/PawnApparelGenerator/StorageSettings 관련 캐시를 갱신한다. 이 모드가 생성한 오래된 RecipeDef는 DefDatabase에서 제거하지 않고 recipeUsers를 비워 모든 작업대에서 비활성화한다. 선택 해제·접두사 변경으로 남은 ThingDef 자체는 실행 중 제거하지 않으며, 재시작하면 저장된 선택 목록만으로 다시 생성되므로 완전 삭제는 다음 게임 시작 때 반영된다. 다른 모드 또는 XML에서 등록한 동일 DefName은 덮어쓰지 않는다.\nNaN
+
+## 모드 변경으로 제거된 ApparelLayerDef 참조 방어
+
+- 다른 모드 업데이트·비활성화·삭제 후에는 ThingDef의 `apparel.layers` 목록에 해석되지 않은 null 항목이 남을 수 있다. 저장된 Def 참조가 계속 유효하다고 가정하지 않는다.
+- `PawnApparelTrackerSortLayerOrderPatch` Prefix는 바닐라 `SortWornApparelIntoDrawOrder`가 비교를 시작하기 전에 착용 의류의 `apparel.layers`에서 null 참조를 제거한다. null 목록은 빈 목록으로 초기화하고, 빈 목록의 LastLayer는 RimWorld 기본 Belt fallback을 사용한다.
+- 착용 Apparel, ThingDef 또는 ApparelProperties가 누락되어 바닐라 비교자를 실행할 수 없으면 null-safe 정렬로 원본 메서드를 우회한다. Postfix도 `LastLayer`를 직접 역참조하지 않고 마지막 유효 레이어를 확인한다.
+- 경고는 Def별로 중복을 제한한다. 삭제된 ApparelLayerDef를 대체 Def로 재생성하거나 타 모드의 DefDatabase를 덮어쓰지 않는다. 이 처리는 현재 메모리의 잘못된 참조만 제거하며, 원본 모드가 돌아오면 다음 게임 시작에서 원래 참조가 다시 해석될 수 있다.
