@@ -3,6 +3,8 @@ name: Build RimWorld 1.7 Mod
 on:
   push:
     branches: [main]
+    paths:
+      - "**/*.cs"
   pull_request:
   workflow_dispatch:
 
