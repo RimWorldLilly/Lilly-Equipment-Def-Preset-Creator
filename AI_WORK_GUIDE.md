@@ -91,4 +91,4 @@
 - 다른 모드 업데이트·비활성화·삭제 후에는 ThingDef의 `apparel.layers` 목록에 해석되지 않은 null 항목이 남을 수 있다. 저장된 Def 참조가 계속 유효하다고 가정하지 않는다.
 - `PawnApparelTrackerSortLayerOrderPatch` Prefix는 바닐라 `SortWornApparelIntoDrawOrder`가 비교를 시작하기 전에 착용 의류의 `apparel.layers`에서 null 참조를 제거한다. null 목록은 빈 목록으로 초기화하고, 빈 목록의 LastLayer는 RimWorld 기본 Belt fallback을 사용한다.
 - 착용 Apparel, ThingDef 또는 ApparelProperties가 누락되어 바닐라 비교자를 실행할 수 없으면 null-safe 정렬로 원본 메서드를 우회한다. Postfix도 `LastLayer`를 직접 역참조하지 않고 마지막 유효 레이어를 확인한다.
-- 경고는 Def별로 중복을 제한한다. 삭제된 ApparelLayerDef를 대체 Def로 재생성하거나 타 모드의 DefDatabase를 덮어쓰지 않는다. 이 처리는 현재 메모리의 잘못된 참조만 제거하며, 원본 모드가 돌아오면 다음 게임 시작에서 원래 참조가 다시 해석될 수 있다.
+- 경고는 Def별로 중복을 제한한다. 생성 단계에서도 복제 원본의 BodyPartGroupDef/ApparelLayerDef 목록에 남은 null 항목을 제거하고, 우선순위 처리에서는 LastLayer를 직접 역참조하지 않는다. 삭제된 Def를 대체 Def로 재생성하거나 타 모드의 DefDatabase를 덮어쓰지 않는다. 이 처리는 현재 메모리의 잘못된 참조만 제거하며, 원본 모드가 돌아오면 다음 게임 시작에서 원래 참조가 다시 해석될 수 있다.

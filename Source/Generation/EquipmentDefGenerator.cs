@@ -12,6 +12,9 @@ namespace Lilly.EquipmentDefPresetCreator.Generation
 {
     public static class EquipmentDefGenerator
     {
+        private static readonly HashSet<string> WarnedMissingApparelReferences =
+            new HashSet<string>(StringComparer.Ordinal);
+
         private static readonly MethodInfo MemberwiseCloneMethod =
             typeof(object).GetMethod("MemberwiseClone", BindingFlags.Instance | BindingFlags.NonPublic);
 
@@ -818,8 +821,10 @@ namespace Lilly.EquipmentDefPresetCreator.Generation
             EquipmentDefPreset preset,
             RuntimeApplyResult result)
         {
-            if (clone.apparel == null)
+            if (clone?.apparel == null)
                 return;
+
+            RepairMissingApparelDefReferences(clone);
 
             if (preset.ReplaceApparelTags)
                 clone.apparel.tags = CloneStrings(preset.ApparelTags);
@@ -895,6 +900,68 @@ namespace Lilly.EquipmentDefPresetCreator.Generation
             clone.apparel.PostLoadSpecial(clone);
         }
 
+        private static void RepairMissingApparelDefReferences(ThingDef clone)
+        {
+            ApparelProperties properties = clone?.apparel;
+            if (properties == null)
+                return;
+
+            string defName = clone.defName ?? "(unknown)";
+
+            if (properties.bodyPartGroups == null)
+            {
+                properties.bodyPartGroups = new List<BodyPartGroupDef>();
+                WarnMissingApparelReferenceOnce(defName, "BodyPartGroupDef list was null and was reset");
+            }
+            else
+            {
+                int removedGroups = properties.bodyPartGroups.RemoveAll(group => group == null);
+                if (removedGroups > 0)
+                    WarnMissingApparelReferenceOnce(defName,
+                        removedGroups + " unresolved BodyPartGroupDef reference(s) were removed");
+            }
+
+            if (properties.layers == null)
+            {
+                properties.layers = new List<ApparelLayerDef>();
+                WarnMissingApparelReferenceOnce(defName, "ApparelLayerDef list was null and was reset");
+            }
+            else
+            {
+                int removedLayers = properties.layers.RemoveAll(layer => layer == null);
+                if (removedLayers > 0)
+                    WarnMissingApparelReferenceOnce(defName,
+                        removedLayers + " unresolved ApparelLayerDef reference(s) were removed");
+            }
+        }
+
+        private static void WarnMissingApparelReferenceOnce(string defName, string detail)
+        {
+            string key = defName + "|" + detail;
+            if (!WarnedMissingApparelReferences.Add(key))
+                return;
+
+            Log.Warning("[Lilly Equipment Def Preset Creator] 복제 의류 Def '" + defName
+                + "'에서 사용할 수 없는 참조를 정리했습니다: " + detail
+                + ". 다른 모드의 업데이트·삭제로 Def가 사라졌을 수 있으며, 원본 Def를 임의로 재생성하지 않습니다.");
+        }
+
+        private static ApparelLayerDef GetLastValidApparelLayer(ApparelProperties properties)
+        {
+            List<ApparelLayerDef> layers = properties?.layers;
+            if (layers != null)
+            {
+                for (int i = layers.Count - 1; i >= 0; i--)
+                {
+                    if (layers[i] != null)
+                        return layers[i];
+                }
+            }
+
+            // Match RimWorld's LastLayer fallback without dereferencing a missing DefOf.
+            return ApparelLayerDefOf.Belt;
+        }
+
         private static void ApplyManualApparelLayerDrawOrder(
             ThingDef clone,
             EquipmentDefPreset preset)
@@ -910,7 +977,7 @@ namespace Lilly.EquipmentDefPresetCreator.Generation
             if (clone.apparel == null || !preset.ReplaceApparelLayers)
                 return;
 
-            ApparelLayerDef lastLayer = clone.apparel.LastLayer;
+            ApparelLayerDef lastLayer = GetLastValidApparelLayer(clone.apparel);
             if (lastLayer == null
                 || !(preset.ApparelLayerDefNames ?? new List<string>()).Contains(lastLayer.defName))
                 return;
