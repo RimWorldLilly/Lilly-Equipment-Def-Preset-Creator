@@ -16,16 +16,51 @@ jobs:
     runs-on: windows-latest
     steps:
       - name: Checkout mod
+        if: github.event_name != 'push' || steps.build_check.outputs.should_build == 'true'
         uses: actions/checkout@v4
         with:
           fetch-depth: 0
 
+      - name: Check whether committed DLLs match the latest C# sources
+        id: build_check
+        if: github.event_name == 'push'
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = "Stop"
+          $sourceCommit = (git log -1 --format=%H HEAD -- ':(glob)**/*.cs')
+          if ($LASTEXITCODE -ne 0) { throw "Could not find the latest C# source commit." }
+          $sourceCommit = if ($sourceCommit) { $sourceCommit.Trim() } else { "" }
+          $dllPaths = @(
+            "Assemblies/Lilly.EquipmentDefPresetCreator.dll"
+          )
+          $shouldBuild = [string]::IsNullOrWhiteSpace($sourceCommit)
+          foreach ($dllPath in $dllPaths) {
+            if ($shouldBuild) { break }
+            if (-not (Test-Path -LiteralPath $dllPath -PathType Leaf)) { Write-Host "Missing compiled output: $dllPath"; $shouldBuild = $true; break }
+            $dllCommit = (git log -1 --format=%H HEAD -- $dllPath)
+            if ($LASTEXITCODE -ne 0) { throw "Could not find the latest commit for $dllPath." }
+            $dllCommit = if ($dllCommit) { $dllCommit.Trim() } else { "" }
+            if ([string]::IsNullOrWhiteSpace($dllCommit)) { Write-Host "No committed build history for $dllPath"; $shouldBuild = $true; break }
+            git merge-base --is-ancestor $sourceCommit $dllCommit
+            $ancestorExitCode = $LASTEXITCODE
+            if ($ancestorExitCode -eq 1) { Write-Host "C# sources are newer than $dllPath"; $shouldBuild = $true; break }
+            if ($ancestorExitCode -ne 0) { throw "Could not compare source and DLL history for $dllPath (exit $ancestorExitCode)." }
+          }
+          if ($shouldBuild) {
+            Write-Host "A build is required."
+            Add-Content -Path $env:GITHUB_OUTPUT -Value "should_build=true" -Encoding utf8
+          } else {
+            Write-Host "All committed DLLs were built at or after the latest C# source commit. Skipping compilation."
+            Add-Content -Path $env:GITHUB_OUTPUT -Value "should_build=false" -Encoding utf8
+          }
       - name: Set up .NET SDK 10
+        if: github.event_name != 'push' || steps.build_check.outputs.should_build == 'true'
         uses: actions/setup-dotnet@v4
         with:
           dotnet-version: 10.0.x
 
       - name: Download RimWorld 1.7 reference assemblies
+        if: github.event_name != 'push' || steps.build_check.outputs.should_build == 'true'
         shell: pwsh
         run: |
           $referenceDir = Join-Path $env:RUNNER_TEMP "RimWorldReferences"
@@ -36,13 +71,14 @@ jobs:
           Invoke-WebRequest "$baseUrl/0Harmony.dll" -OutFile (Join-Path $referenceDir "0Harmony.dll")
 
       - name: Build mod
+        if: github.event_name != 'push' || steps.build_check.outputs.should_build == 'true'
         shell: pwsh
         run: |
           $referenceDir = Join-Path $env:RUNNER_TEMP "RimWorldReferences"
           dotnet build "Source/EquipmentDefPresetCreator.csproj" --configuration Release --nologo "-p:GameRoot=$referenceDir" "-p:HarmonyPath=$referenceDir/0Harmony.dll"
 
       - name: Commit compiled assembly and version metadata
-        if: github.event_name != 'pull_request' && github.ref == 'refs/heads/main'
+        if: ${{ (github.event_name != 'pull_request' && github.ref == 'refs/heads/main') && (github.event_name != 'push' || steps.build_check.outputs.should_build == 'true') }}
         shell: pwsh
         run: |
           $ErrorActionPreference = "Stop"
