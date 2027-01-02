@@ -16,7 +16,6 @@ jobs:
     runs-on: windows-latest
     steps:
       - name: Checkout mod
-        if: github.event_name != 'push' || steps.build_check.outputs.should_build == 'true'
         uses: actions/checkout@v4
         with:
           fetch-depth: 0
